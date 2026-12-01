@@ -50,7 +50,12 @@ const routes: RouteRecordRaw[] = [
     {
         path: '/completed-tasks',
         name: 'completed-tasks',
-        component: () => import('@/pages/Placeholder.vue')
+        component: () => import('@/pages/CompletedTasks.vue')
+    },
+    {
+        path: '/completed-tasks/:token',
+        name: 'customer-tasks',
+        component: () => import('@/pages/CustomerTasks.vue')
     },
     {
         path: '/job-applications',

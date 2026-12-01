@@ -1,5 +1,6 @@
 <template>
   <Toaster />
+  <CurrencyDefaultsModal />
   <RouterView v-if="isAuthScreen" />
 
   <div v-else class="min-h-screen text-linear-text flex overflow-hidden">
@@ -25,6 +26,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
+import CurrencyDefaultsModal from './components/CurrencyDefaultsModal.vue'
 import LeftMenu from './components/LeftMenu.vue'
 import Toaster from './components/Toaster.vue'
 import TopBar from './components/TopBar.vue'
