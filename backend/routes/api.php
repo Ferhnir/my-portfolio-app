@@ -1,20 +1,25 @@
 <?php
 
-use App\Http\Controllers\AssetController;
-use App\Http\Controllers\CaseStudyBlockController;
-use App\Http\Controllers\CaseStudyController;
-use App\Http\Controllers\CaseStudyPointController;
-use App\Http\Controllers\CaseStudySectionController;
-use App\Http\Controllers\CertificateController;
-use App\Http\Controllers\CourseController;
-use App\Http\Controllers\EducationHistoryController;
+use App\Http\Controllers\CaseStudy\AssetController;
+use App\Http\Controllers\CaseStudy\CaseStudyBlockController;
+use App\Http\Controllers\CaseStudy\CaseStudyController;
+use App\Http\Controllers\CaseStudy\CaseStudyPointController;
+use App\Http\Controllers\CaseStudy\CaseStudySectionController;
+use App\Http\Controllers\CompletedTask\CompletedTaskController;
+use App\Http\Controllers\CompletedTask\CustomerController;
+use App\Http\Controllers\CompletedTask\PaymentController;
+use App\Http\Controllers\Contact\ContactMessageController;
+use App\Http\Controllers\CurrencyButtonController;
+use App\Http\Controllers\Education\CertificateController;
+use App\Http\Controllers\Education\CourseController;
+use App\Http\Controllers\Education\EducationHistoryController;
 use App\Http\Controllers\EmploymentController;
-use App\Http\Controllers\TechnologyController;
-use App\Http\Controllers\TechStackCategoryController;
-use App\Http\Controllers\TechStackController;
-use App\Http\Controllers\TechStackGroupCategoryController;
-use App\Http\Controllers\TechStackGroupController;
-use App\Http\Controllers\TechStackPlacementController;
+use App\Http\Controllers\TechStack\TechnologyController;
+use App\Http\Controllers\TechStack\TechStackCategoryController;
+use App\Http\Controllers\TechStack\TechStackController;
+use App\Http\Controllers\TechStack\TechStackGroupCategoryController;
+use App\Http\Controllers\TechStack\TechStackGroupController;
+use App\Http\Controllers\TechStack\TechStackPlacementController;
 use App\Http\Middleware\UseSanctumGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -31,6 +36,16 @@ Route::get('employments', [EmploymentController::class, 'index'])->name('employm
 Route::get('education-histories', [EducationHistoryController::class, 'index'])->name('education-histories.index');
 Route::get('courses', [CourseController::class, 'index'])->name('courses.index');
 Route::get('certificates', [CertificateController::class, 'index'])->name('certificates.index');
+
+Route::get('contact-messages/form', [ContactMessageController::class, 'form'])->name('contact-messages.form');
+Route::post('contact-messages', [ContactMessageController::class, 'store'])
+    ->middleware('throttle:contact-messages')
+    ->name('contact-messages.store');
+
+Route::get('customer-access/{token}', [CustomerController::class, 'access'])
+    ->where('token', '[A-Za-z0-9]{40}')
+    ->middleware('throttle:60,1')
+    ->name('customer-access.show');
 
 Route::middleware(UseSanctumGuard::class)->scopeBindings()->group(function () {
     Route::get('case-studies', [CaseStudyController::class, 'index'])->name('case-studies.index');
@@ -120,6 +135,37 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::apiResource('certificates', CertificateController::class)
         ->except(['index'])
         ->parameters(['certificates' => 'certificate']);
+
+    /* ========================================= */
+    /* CONTACT */
+    /* ========================================= */
+    Route::get('contact-messages', [ContactMessageController::class, 'index'])->name('contact-messages.index');
+    Route::get('contact-messages/{contactMessage}', [ContactMessageController::class, 'show'])->name('contact-messages.show');
+
+    /* ========================================= */
+    /* SETTINGS */
+    /* ========================================= */
+    Route::get('settings/currency-buttons', [CurrencyButtonController::class, 'show'])->name('settings.currency-buttons.show');
+    Route::put('settings/currency-buttons', [CurrencyButtonController::class, 'update'])->name('settings.currency-buttons.update');
+
+    /* ========================================= */
+    /* COMPLETED TASKS */
+    /* ========================================= */
+    Route::get('customers', [CustomerController::class, 'index'])->name('customers.index');
+    Route::post('customers', [CustomerController::class, 'store'])->name('customers.store');
+    Route::patch('customers/{customer}', [CustomerController::class, 'update'])->name('customers.update');
+    Route::delete('customers/{customer}', [CustomerController::class, 'destroy'])->name('customers.destroy');
+    Route::post('customers/{customer}/access-token', [CustomerController::class, 'rotate'])->name('customers.access.rotate');
+    Route::post('customers/{customer}/access-link', [CustomerController::class, 'send'])->name('customers.access.send');
+    Route::post('customers/{customer}/payments', [PaymentController::class, 'store'])->name('customers.payments.store');
+
+    Route::apiResource('customers.completed-tasks', CompletedTaskController::class)
+        ->only(['store', 'update', 'destroy'])
+        ->scoped()
+        ->parameters([
+            'customers' => 'customer',
+            'completed-tasks' => 'completedTask',
+        ]);
 
     /* ========================================= */
     /* CASE STUDIES */
