@@ -36,6 +36,15 @@
     </div>
 
     <div class="space-y-0">
+      <button
+          v-if="isAuthenticated"
+          type="button"
+          class="flex w-full cursor-pointer items-center space-x-3 px-3 py-1.5 text-left text-xs font-bold uppercase tracking-wider font-cyber-display text-linear-secondary hover:bg-linear-field/60 hover:text-linear-text"
+          @click="onCurrencies"
+      >
+        <FontAwesomeIcon :icon="['fas', 'gear']" class="h-4 w-4 text-linear-muted" />
+        <span>Currencies</span>
+      </button>
       <div class="text-[9px] text-linear-muted font-cyber-display px-3 tracking-widest uppercase">
         SYS // L13.V6.T4
       </div>
@@ -63,11 +72,18 @@
 import { ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { isAuthenticated, setToken } from '@/auth'
+import { useCurrencyButtons } from '@/composables/useCurrencyButtons'
 import { api, ApiError } from '@/api/client'
 import { toastApiError } from '@/toast'
 
 const router = useRouter()
 const pending = ref(false)
+const { load, openDefaults } = useCurrencyButtons()
+
+async function onCurrencies() {
+    await load()
+    openDefaults()
+}
 
 async function onAuthButton() {
     if (pending.value) {

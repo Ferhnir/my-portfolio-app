@@ -4,10 +4,12 @@ withDefaults(defineProps<{
     placeholder?: string
     name?: string
     required?: boolean
-    type?: 'text' | 'date' | 'url' | 'email'
+    type?: 'text' | 'date' | 'url' | 'email' | 'number'
     multiline?: boolean
     plain?: boolean
     autocomplete?: string
+    step?: string
+    min?: string
 }>(), {
     placeholder: '',
     name: 'name',
@@ -16,6 +18,8 @@ withDefaults(defineProps<{
     multiline: false,
     plain: false,
     autocomplete: undefined,
+    step: undefined,
+    min: undefined,
 })
 
 const model = defineModel<string>({ required: true })
@@ -37,11 +41,13 @@ const model = defineModel<string>({ required: true })
       :id="id"
       v-model="model"
       class="w-full bg-linear-field border border-linear-border text-linear-text text-xs font-cyber-display px-3 py-2 rounded-md outline-none focus:border-linear-border-hover"
-      :class="plain || type === 'email' ? 'normal-case' : 'uppercase tracking-wide'"
+      :class="plain || type === 'email' || type === 'number' ? 'normal-case' : 'uppercase tracking-wide'"
       :type="type"
       :name="name"
       :placeholder="placeholder"
       :required="required"
       :autocomplete="autocomplete"
+      :step="step"
+      :min="min"
   >
 </template>
