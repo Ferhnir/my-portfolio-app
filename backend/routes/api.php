@@ -5,7 +5,11 @@ use App\Http\Controllers\CaseStudy\CaseStudyBlockController;
 use App\Http\Controllers\CaseStudy\CaseStudyController;
 use App\Http\Controllers\CaseStudy\CaseStudyPointController;
 use App\Http\Controllers\CaseStudy\CaseStudySectionController;
+use App\Http\Controllers\CompletedTask\CompletedTaskController;
+use App\Http\Controllers\CompletedTask\CustomerController;
+use App\Http\Controllers\CompletedTask\PaymentController;
 use App\Http\Controllers\Contact\ContactMessageController;
+use App\Http\Controllers\CurrencyButtonController;
 use App\Http\Controllers\Education\CertificateController;
 use App\Http\Controllers\Education\CourseController;
 use App\Http\Controllers\Education\EducationHistoryController;
@@ -37,6 +41,11 @@ Route::get('contact-messages/form', [ContactMessageController::class, 'form'])->
 Route::post('contact-messages', [ContactMessageController::class, 'store'])
     ->middleware('throttle:contact-messages')
     ->name('contact-messages.store');
+
+Route::get('customer-access/{token}', [CustomerController::class, 'access'])
+    ->where('token', '[A-Za-z0-9]{40}')
+    ->middleware('throttle:60,1')
+    ->name('customer-access.show');
 
 Route::middleware(UseSanctumGuard::class)->scopeBindings()->group(function () {
     Route::get('case-studies', [CaseStudyController::class, 'index'])->name('case-studies.index');
@@ -132,6 +141,31 @@ Route::middleware(['auth:sanctum'])->group(function () {
     /* ========================================= */
     Route::get('contact-messages', [ContactMessageController::class, 'index'])->name('contact-messages.index');
     Route::get('contact-messages/{contactMessage}', [ContactMessageController::class, 'show'])->name('contact-messages.show');
+
+    /* ========================================= */
+    /* SETTINGS */
+    /* ========================================= */
+    Route::get('settings/currency-buttons', [CurrencyButtonController::class, 'show'])->name('settings.currency-buttons.show');
+    Route::put('settings/currency-buttons', [CurrencyButtonController::class, 'update'])->name('settings.currency-buttons.update');
+
+    /* ========================================= */
+    /* COMPLETED TASKS */
+    /* ========================================= */
+    Route::get('customers', [CustomerController::class, 'index'])->name('customers.index');
+    Route::post('customers', [CustomerController::class, 'store'])->name('customers.store');
+    Route::patch('customers/{customer}', [CustomerController::class, 'update'])->name('customers.update');
+    Route::delete('customers/{customer}', [CustomerController::class, 'destroy'])->name('customers.destroy');
+    Route::post('customers/{customer}/access-token', [CustomerController::class, 'rotate'])->name('customers.access.rotate');
+    Route::post('customers/{customer}/access-link', [CustomerController::class, 'send'])->name('customers.access.send');
+    Route::post('customers/{customer}/payments', [PaymentController::class, 'store'])->name('customers.payments.store');
+
+    Route::apiResource('customers.completed-tasks', CompletedTaskController::class)
+        ->only(['store', 'update', 'destroy'])
+        ->scoped()
+        ->parameters([
+            'customers' => 'customer',
+            'completed-tasks' => 'completedTask',
+        ]);
 
     /* ========================================= */
     /* CASE STUDIES */
