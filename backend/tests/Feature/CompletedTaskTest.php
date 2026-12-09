@@ -139,15 +139,15 @@ class CompletedTaskTest extends TestCase
             ->postJson('/api/customers', ['name' => 'Northwind', 'email' => 'buyer@example.com', 'hourly_rate' => 150, 'currency' => 'EUR'])
             ->assertCreated();
 
-        $token = $created->json('data.access_token');
+        $uuid = $created->json('data.uuid');
 
         $this->actingAs($user, 'sanctum')
             ->postJson('/api/customers/'.$created->json('data.id').'/access-link')
             ->assertOk();
 
-        Mail::assertSent(CustomerAccessLink::class, function (CustomerAccessLink $mail) use ($token) {
+        Mail::assertSent(CustomerAccessLink::class, function (CustomerAccessLink $mail) use ($uuid) {
             return $mail->hasTo('buyer@example.com')
-                && str_contains($mail->url, '/completed-tasks/'.$token);
+                && str_contains($mail->url, '/completed-tasks/access/'.$uuid.'/');
         });
     }
 

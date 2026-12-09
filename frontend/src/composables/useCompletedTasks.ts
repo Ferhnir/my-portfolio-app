@@ -187,6 +187,49 @@ export function useCompletedTasks() {
         }
     }
 
+    async function requestAccessLink(email: string) {
+        const response = await api<ApiResponse<Record<string, never>>>('/customer-access/request', {
+            method: 'POST',
+            body: { email },
+            auth: false,
+            toast: false,
+        })
+
+        return response.message || 'If that email is on file, a sign-in link is on the way.'
+    }
+
+    async function redeemAccess(uuid: string, token: string) {
+        const response = await api<ApiResponse<{
+            sanctum_token: string
+            expires_at: string | null
+            customer: { name: string }
+        }>>('/customer-access/redeem', {
+            method: 'POST',
+            body: { uuid, token },
+            auth: false,
+            toast: false,
+        })
+
+        return response.data
+    }
+
+    async function openPortal() {
+        const response = await api<ApiResponse<SharedCustomer>>('/customer/portal', {
+            auth: 'customer',
+            toast: false,
+        })
+
+        return response.data
+    }
+
+    async function logoutPortal() {
+        await api('/customer/logout', {
+            method: 'POST',
+            auth: 'customer',
+            toast: false,
+        })
+    }
+
     async function openShare(token: string) {
         const response = await api<ApiResponse<SharedCustomer>>(`/customer-access/${token}`, {
             auth: false,
@@ -211,6 +254,10 @@ export function useCompletedTasks() {
         updateTask,
         recordPayment,
         removeTask,
+        requestAccessLink,
+        redeemAccess,
+        openPortal,
+        logoutPortal,
         openShare,
     }
 }

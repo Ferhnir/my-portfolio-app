@@ -1,7 +1,9 @@
 <?php
 
 use App\Exceptions\ApiExceptionRenderer;
+use App\Http\Middleware\EnsureCustomerPortalToken;
 use App\Http\Middleware\EnsureEmailIsVerified;
+use App\Http\Middleware\RefreshCustomerPortalToken;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -20,6 +22,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'verified' => EnsureEmailIsVerified::class,
+            'customer.portal' => EnsureCustomerPortalToken::class,
+            'customer.refresh' => RefreshCustomerPortalToken::class,
         ]);
 
         $middleware->trustProxies(at: [

@@ -13,13 +13,12 @@ class UserSeeder extends Seeder
      */
     public function run(): void
     {
-        $users = array([
-            'name' => 'Test User',
-            'email' => 'test@example.com'
-        ]);
-
-        foreach ($users as $user) {
-            $userModel = User::query()->firstOrCreate($user);
-        }
+        User::query()->firstOrCreate(
+            ['email' => 'test@example.com'],
+            [
+                'name' => 'Test User',
+                'password' => 'password',
+            ],
+        );
     }
 }

@@ -5,10 +5,13 @@ namespace App\Services;
 use App\Mail\CustomerAccessLink;
 use App\Models\CompletedTask;
 use App\Models\Customer;
+use App\Models\CustomerMagicLink;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\NewAccessToken;
 
 class CustomerService
 {
@@ -18,12 +21,14 @@ class CustomerService
     public function create(array $attributes): Customer
     {
         $customer = new Customer([
+            'uuid' => (string) Str::uuid(),
             'name' => $attributes['name'],
             'email' => $attributes['email'],
+            'email_hash' => $this->hashEmail($attributes['email']),
             'hourly_rate' => $attributes['hourly_rate'],
             'currency' => $attributes['currency'],
         ]);
-        $this->issueToken($customer);
+        $this->issueLegacyToken($customer);
         $customer->save();
 
         return $customer->load('completedTasks');
@@ -34,14 +39,23 @@ class CustomerService
      */
     public function update(Customer $customer, array $attributes): Customer
     {
-        $customer->fill($attributes)->save();
+        $email = $attributes['email'] ?? null;
+
+        $customer->fill([
+            'name' => $attributes['name'],
+            'email' => $email === '' ? null : $email,
+            'email_hash' => ($email === null || $email === '') ? null : $this->hashEmail($email),
+            'hourly_rate' => $attributes['hourly_rate'],
+            'currency' => $attributes['currency'],
+        ])->save();
 
         return $this->present($customer);
     }
 
     public function rotateAccess(Customer $customer): Customer
     {
-        $this->issueToken($customer);
+        $this->revokePortalSessions($customer);
+        $this->issueLegacyToken($customer);
         $customer->save();
 
         return $this->present($customer);
@@ -55,9 +69,64 @@ class CustomerService
             ]);
         }
 
-        $url = rtrim((string) config('app.frontend_url'), '/').'/completed-tasks/'.$customer->access_token;
+        $this->dispatchMagicLink($customer);
+    }
 
-        Mail::to($customer->email)->send(new CustomerAccessLink($customer->name, $url));
+    /**
+     * Always returns the same generic outcome so callers cannot probe emails.
+     */
+    public function requestAccessByEmail(string $email): void
+    {
+        $customer = Customer::query()
+            ->where('email_hash', $this->hashEmail($email))
+            ->first();
+
+        if ($customer === null || ! is_string($customer->email) || $customer->email === '') {
+            return;
+        }
+
+        $this->dispatchMagicLink($customer);
+    }
+
+    /**
+     * @return array{sanctum_token: string, expires_at: string, customer: array{name: string}}
+     */
+    public function redeemMagicLink(string $uuid, string $token): array
+    {
+        $customer = Customer::query()->where('uuid', $uuid)->first();
+
+        abort_if($customer === null, 404);
+
+        $link = CustomerMagicLink::query()
+            ->where('customer_id', $customer->id)
+            ->where('token_hash', hash('sha256', $token))
+            ->first();
+
+        abort_if($link === null || ! $link->isUsable(), 404);
+
+        return DB::transaction(function () use ($customer, $link) {
+            $link->forceFill(['used_at' => now()])->save();
+
+            $access = $this->issueSanctumToken($customer);
+
+            return [
+                'sanctum_token' => $access->plainTextToken,
+                'expires_at' => $access->accessToken->expires_at?->toIso8601String(),
+                'customer' => [
+                    'name' => $customer->name,
+                ],
+            ];
+        });
+    }
+
+    public function portalPayload(Customer $customer): Customer
+    {
+        return $this->present($customer);
+    }
+
+    public function logoutPortal(Customer $customer): void
+    {
+        $customer->currentAccessToken()?->delete();
     }
 
     public function delete(Customer $customer): void
@@ -110,7 +179,43 @@ class CustomerService
         $task->delete();
     }
 
-    private function issueToken(Customer $customer): void
+    private function dispatchMagicLink(Customer $customer): void
+    {
+        $plain = Str::random(64);
+        $hours = (int) config('customer_access.magic_link_ttl_hours');
+
+        $customer->magicLinks()->create([
+            'token_hash' => hash('sha256', $plain),
+            'expires_at' => now()->addHours($hours),
+        ]);
+
+        $url = rtrim((string) config('app.frontend_url'), '/')
+            .'/completed-tasks/access/'.$customer->uuid.'/'.$plain;
+
+        Mail::to($customer->email)->send(new CustomerAccessLink($customer->name, $url));
+    }
+
+    private function issueSanctumToken(Customer $customer): NewAccessToken
+    {
+        $ability = (string) config('customer_access.token_ability');
+        $hours = (int) config('customer_access.sanctum_ttl_hours');
+
+        return $customer->createToken(
+            'customer-portal',
+            [$ability],
+            now()->addHours($hours),
+        );
+    }
+
+    private function revokePortalSessions(Customer $customer): void
+    {
+        $customer->tokens()->delete();
+        $customer->magicLinks()
+            ->whereNull('used_at')
+            ->update(['used_at' => now()]);
+    }
+
+    private function issueLegacyToken(Customer $customer): void
     {
         $token = Str::random(40);
 
@@ -118,6 +223,11 @@ class CustomerService
             'access_token' => $token,
             'access_token_hash' => hash('sha256', $token),
         ]);
+    }
+
+    private function hashEmail(string $email): string
+    {
+        return hash('sha256', Str::lower(trim($email)));
     }
 
     private function present(Customer $customer): Customer

@@ -12,6 +12,12 @@ export default defineConfig({
     server: {
         port: 3000,
         host: true, // Crucial for Docker container bridging
-        allowedHosts: ['portfolio.test'],
+        allowedHosts: ['portfolio.test', 'api.portfolio.test'],
+        origin: 'https://portfolio.test',
+        hmr: {
+            host: 'portfolio.test',
+            protocol: 'wss',
+            clientPort: 443,
+        },
     }
 })
