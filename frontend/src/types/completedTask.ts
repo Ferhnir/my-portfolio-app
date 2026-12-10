@@ -79,12 +79,19 @@ export interface CalendarTask {
     label?: string
 }
 
+export interface PortalBalance {
+    currency: string
+    open: string
+}
+
 export interface SharedCustomer {
     name: string
+    balances: PortalBalance[]
     tasks: Array<{
         title: string
         notes: string | null
         minutes: number | null
+        status: PaymentStatus | null
         completed_on: string | null
     }>
 }

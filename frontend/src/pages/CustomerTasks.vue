@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/api/client'
 import BaseButton from '@/components/BaseButton.vue'
 import BaseInput from '@/components/BaseInput.vue'
+import CustomerPortalAside from '@/components/CustomerPortalAside.vue'
 import TaskCalendar from '@/components/TaskCalendar.vue'
 import { isCustomerAuthenticated, setCustomerToken } from '@/customerAuth'
 import { useCompletedTasks } from '@/composables/useCompletedTasks'
@@ -24,8 +25,11 @@ const calendarTasks = computed<CalendarTask[]>(() => (customer.value?.tasks || [
     title: task.title,
     notes: task.notes,
     minutes: task.minutes,
+    status: task.status,
     completedOn: task.completed_on,
 })))
+
+const signingOut = ref(false)
 
 async function loadPortal() {
     loading.value = true
@@ -74,17 +78,20 @@ async function submitRequest() {
 }
 
 async function signOut() {
+    signingOut.value = true
+
     try {
         if (isCustomerAuthenticated.value) {
             await logoutPortal()
         }
     } catch {
         // Clear local session even if the API call fails.
+    } finally {
+        setCustomerToken('')
+        customer.value = null
+        signingOut.value = false
+        await router.replace({ name: 'completed-tasks' })
     }
-
-    setCustomerToken('')
-    customer.value = null
-    await router.replace({ name: 'customer-portal' })
 }
 
 onMounted(loadPortal)
@@ -106,19 +113,21 @@ onMounted(loadPortal)
         </p>
       </div>
 
-      <BaseButton
-          v-if="customer && isCustomerAuthenticated"
-          type="button"
-          @click="signOut"
-      >
-        Sign out
-      </BaseButton>
     </header>
 
     <p v-if="loading" class="text-xs uppercase tracking-wide text-linear-secondary">Loading tasks.</p>
     <p v-else-if="error" class="text-xs uppercase tracking-wide text-linear-red" role="alert">{{ error }}</p>
 
-    <TaskCalendar v-else-if="customer" :tasks="calendarTasks" />
+    <div v-else-if="customer" class="grid w-full grid-cols-1 gap-4 md:grid-cols-3 md:items-start">
+      <div class="min-w-0 md:col-span-2">
+        <TaskCalendar :tasks="calendarTasks" />
+      </div>
+      <CustomerPortalAside
+          :balances="customer.balances || []"
+          :signing-out="signingOut"
+          @sign-out="signOut"
+      />
+    </div>
 
     <form
         v-else

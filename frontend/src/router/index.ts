@@ -54,8 +54,7 @@ const routes: RouteRecordRaw[] = [
     },
     {
         path: '/completed-tasks/portal',
-        name: 'customer-portal',
-        component: () => import('@/pages/CustomerTasks.vue')
+        redirect: { name: 'completed-tasks' },
     },
     {
         path: '/completed-tasks/access/:uuid/:token',

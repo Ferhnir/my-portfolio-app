@@ -155,6 +155,18 @@ function paymentLabel(task: CalendarTask) {
     return 'Unpaid'
 }
 
+function statusClass(task: CalendarTask) {
+    if (task.status === 'paid') {
+        return 'text-linear-green'
+    }
+
+    if (task.status === 'partial') {
+        return 'text-linear-blue'
+    }
+
+    return 'text-linear-red'
+}
+
 function openDay(date: string) {
     selected.value = date
     const tasks = tasksByDay.value.get(date) ?? []
@@ -293,7 +305,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 </script>
 
 <template>
-  <section class="max-w-3xl space-y-4 rounded-md border border-linear-border bg-linear-surface p-4 sm:p-6">
+  <section class="w-full space-y-4 rounded-md border border-linear-border bg-linear-surface p-4 sm:p-6">
     <div class="flex items-center justify-between gap-3">
       <button
           type="button"
@@ -412,7 +424,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
                   <span class="truncate text-xs font-bold uppercase tracking-wide text-linear-text">{{ task.title }}</span>
                   <span
                       class="shrink-0 text-[10px] font-bold uppercase tracking-widest"
-                      :class="task.status === 'paid' ? 'text-linear-green' : task.status === 'partial' ? 'text-linear-blue' : 'text-linear-muted'"
+                      :class="statusClass(task)"
                   >
                     {{ paymentLabel(task) }}
                   </span>
@@ -464,11 +476,57 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 
           <div class="min-h-0 overflow-y-auto p-6">
             <slot name="detail" :task="activeTask" :adding="activeKey === 'new'" :date="selected" :remove="onRemove">
-              <div v-if="activeTask" class="space-y-3">
-                <h3 class="text-sm font-bold uppercase tracking-wide text-linear-text">{{ activeTask.title }}</h3>
-                <p class="text-[11px] font-bold uppercase tracking-widest" :class="activeTask.status === 'paid' ? 'text-linear-green' : activeTask.status === 'partial' ? 'text-linear-blue' : 'text-linear-muted'">{{ paymentLabel(activeTask) }}</p>
-                <p v-if="activeTask.minutes" class="text-xs uppercase tracking-wide text-linear-green">{{ formatMinutes(activeTask.minutes) }}</p>
-                <p v-if="activeTask.notes" class="whitespace-pre-wrap text-sm leading-relaxed text-linear-secondary">{{ activeTask.notes }}</p>
+              <div v-if="activeTask" class="space-y-5">
+                <fieldset class="rounded-md border border-linear-border px-3 pb-3">
+                  <legend class="px-1 text-[10px] font-bold uppercase tracking-widest text-linear-secondary">Title</legend>
+                  <input
+                      type="text"
+                      class="w-full cursor-default bg-transparent text-sm font-bold uppercase tracking-wide text-linear-text outline-none disabled:opacity-100"
+                      :value="activeTask.title"
+                      disabled
+                      readonly
+                      aria-label="Title"
+                  >
+                </fieldset>
+
+                <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-3">
+                  <fieldset class="min-w-0 rounded-md border border-linear-border px-3 pb-3">
+                    <legend class="px-1 text-[10px] font-bold uppercase tracking-widest text-linear-secondary">Time</legend>
+                    <input
+                        type="text"
+                        class="w-full cursor-default bg-transparent text-sm font-bold uppercase tracking-wide tabular-nums text-linear-green outline-none disabled:opacity-100"
+                        :value="activeTask.minutes ? formatMinutes(activeTask.minutes) : '—'"
+                        disabled
+                        readonly
+                        aria-label="Time"
+                    >
+                  </fieldset>
+                  <span class="self-center text-sm font-bold text-linear-muted" aria-hidden="true">|</span>
+                  <fieldset class="min-w-0 rounded-md border border-linear-border px-3 pb-3">
+                    <legend class="px-1 text-[10px] font-bold uppercase tracking-widest text-linear-secondary">Status</legend>
+                    <input
+                        type="text"
+                        class="w-full cursor-default bg-transparent text-sm font-bold uppercase tracking-widest outline-none disabled:opacity-100"
+                        :class="statusClass(activeTask)"
+                        :value="paymentLabel(activeTask)"
+                        disabled
+                        readonly
+                        aria-label="Status"
+                    >
+                  </fieldset>
+                </div>
+
+                <fieldset class="rounded-md border border-linear-border px-3 pb-3">
+                  <legend class="px-1 text-[10px] font-bold uppercase tracking-widest text-linear-secondary">Description</legend>
+                  <textarea
+                      class="w-full resize-none cursor-default bg-transparent text-sm leading-relaxed uppercase tracking-wide text-linear-secondary outline-none disabled:opacity-100"
+                      :value="activeTask.notes || '—'"
+                      rows="5"
+                      disabled
+                      readonly
+                      aria-label="Description"
+                  />
+                </fieldset>
               </div>
               <p v-else class="text-xs uppercase tracking-wide text-linear-secondary">No tasks on this day.</p>
             </slot>
