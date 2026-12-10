@@ -101,6 +101,9 @@ class CustomerPortalAccessTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.name', 'Northwind')
             ->assertJsonPath('data.tasks.0.title', 'Shipped the catalog')
+            ->assertJsonPath('data.tasks.0.status', 'unpaid')
+            ->assertJsonPath('data.balances.0.currency', 'EUR')
+            ->assertJsonPath('data.balances.0.open', '225.00')
             ->assertJsonMissingPath('data.email')
             ->assertJsonMissingPath('data.hourly_rate');
 
