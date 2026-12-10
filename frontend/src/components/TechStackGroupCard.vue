@@ -19,11 +19,13 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="border border-linear-border bg-linear-surface rounded-md p-6 space-y-4 hover:border-linear-border-hover transition-colors duration-200 shadow-[0_20px_70px_rgba(0,0,0,0.28)] flex flex-col">
-    <h2 class="text-xs font-bold uppercase tracking-widest font-cyber-display flex items-center space-x-2">
+  <div class="flex flex-col overflow-hidden rounded-md border border-linear-border bg-linear-surface shadow-[0_20px_70px_rgba(0,0,0,0.28)] transition-colors duration-200 hover:border-linear-border-hover">
+    <h2 class="tech-stack-group-header flex items-center space-x-2 px-6 py-3 text-sm font-bold uppercase tracking-widest font-cyber-display">
       <span class="text-linear-green">{{ String(group.sort_order).padStart(2, '0') }} //</span>
       <span class="text-linear-text">{{ group.name }}</span>
     </h2>
+
+    <div class="flex flex-1 flex-col space-y-4 p-6 pt-4">
 
     <VueDraggable
         v-model="group.categories"
@@ -80,15 +82,27 @@ const emit = defineEmits<{
       </div>
     </VueDraggable>
 
-    <BaseButton
-        v-if="authenticated && (group.categories?.length ?? 0) === 0"
-        variant="danger"
-        class="mt-auto"
-        :disabled="deleting"
-        @click="emit('delete')"
-    >
-      <FontAwesomeIcon :icon="['fas', 'trash-can']" class="text-sm" />
-      Delete
-    </BaseButton>
+      <BaseButton
+          v-if="authenticated && (group.categories?.length ?? 0) === 0"
+          variant="danger"
+          class="mt-auto"
+          :disabled="deleting"
+          @click="emit('delete')"
+      >
+        <FontAwesomeIcon :icon="['fas', 'trash-can']" class="text-sm" />
+        Delete
+      </BaseButton>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.tech-stack-group-header {
+  background-color: color-mix(in srgb, var(--color-linear-blue) 4%, transparent);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--color-linear-blue) 10%, transparent) 0 1px,
+    transparent 1px 7px
+  );
+}
+</style>
