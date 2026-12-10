@@ -12,10 +12,12 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - WATCHPACK_POLLING=true # Ensures instant hot-reload inside WSL environments
+      - WATCHPACK_POLLING=true
+      - VITE_API_URL=https://api.portfolio.test
     command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 3000"
     networks:
-      - dev-network
+      - tech-network
+      - huddled
 
   # 2. BACKEND: Laravel API Engine
   backend:
@@ -27,32 +29,26 @@ services:
         WWWUSER: '${WWWUSER}'
         WWWGROUP: '${WWWGROUP}'
     working_dir: /var/www/html
+    environment:
+      WWWUSER: '${WWWUSER}'
+      WWWGROUP: '${WWWGROUP}'
     volumes:
       - ./backend:/var/www/html
     ports:
       - "8000:8000"
     networks:
-      - dev-network
+      - tech-network
+      - huddled
 
-  # Local S3 is the shared SeaweedFS container on dev-stack_dev-network.
-  # It is started from ~/dev-containers/seaweedfs, not from this stack.
-  # Other containers reach it at http://seaweedfs:8333. The host uses http://localhost:8333.
-  # seaweedfs:
-  #   image: chrislusf/seaweedfs
-  #   container_name: seaweedfs
-  #   command: mini -dir=/data
-  #   environment:
-  #     AWS_ACCESS_KEY_ID: admin
-  #     AWS_SECRET_ACCESS_KEY: secret
-  #     S3_BUCKET: local
-  #   ports:
-  #     - "8333:8333"
-  #   volumes:
-  #     - seaweedfs_data:/data
-  #   networks:
-  #     - dev-network
+  # Shared infra (postgres, mysql, redis, mailpit, seaweedfs) lives in ~/code/tech-stack
+  # and publishes network tech-stack_network. Start it first:
+  #   cd ~/code/tech-stack && docker compose up -d
+  # Caddy (~/code/caddy) proxies https://portfolio.test and https://api.portfolio.test
+  # via the shared `huddled` network.
 
 networks:
-  dev-network:
-    name: dev-stack_dev-network # Tells Docker the exact real name of your cache network
+  tech-network:
+    name: tech-stack_network
+    external: true
+  huddled:
     external: true

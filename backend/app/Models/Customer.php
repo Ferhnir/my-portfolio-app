@@ -2,14 +2,20 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
 
-class Customer extends Model
+class Customer extends Authenticatable
 {
+    use HasApiTokens, Notifiable;
+
     protected $fillable = [
+        'uuid',
         'name',
         'email',
+        'email_hash',
         'hourly_rate',
         'currency',
     ];
@@ -35,5 +41,10 @@ class Customer extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    public function magicLinks(): HasMany
+    {
+        return $this->hasMany(CustomerMagicLink::class);
     }
 }

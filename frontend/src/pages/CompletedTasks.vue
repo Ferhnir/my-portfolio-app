@@ -141,10 +141,6 @@ onMounted(async () => {
     ready.value = true
 })
 
-function linkFor(customer: Customer) {
-    return `${window.location.origin}/completed-tasks/${customer.access_token}`
-}
-
 function loadCustomer(customer: Customer) {
     selectedId.value = customer.id
     notice.value = ''
@@ -267,18 +263,6 @@ async function onSendLink(customer: Customer) {
         linkError.value = reason instanceof ApiError
             ? reason.errors.email?.[0] || reason.message
             : 'Could not send the link.'
-    }
-}
-
-async function copyLink(customer: Customer) {
-    const url = linkFor(customer)
-    notice.value = ''
-
-    try {
-        await navigator.clipboard.writeText(url)
-        notice.value = `Link copied for ${customer.name}.`
-    } catch {
-        notice.value = url
     }
 }
 
@@ -473,11 +457,12 @@ async function onConfirm() {
                 {{ payment.paid_on }} · {{ formatMoney(Number(payment.amount), payment.currency) }}
               </li>
             </ul>
-            <p class="break-all text-xs text-linear-secondary">{{ linkFor(selectedCustomer) }}</p>
+            <p class="text-xs uppercase tracking-wide text-linear-secondary">
+              Send a one-time email link. Generate new clears open portal sessions.
+            </p>
           </div>
-          <div class="grid gap-3 sm:grid-cols-3">
-            <BaseButton type="button" :disabled="saving" @click="copyLink(selectedCustomer)">Copy link</BaseButton>
-            <BaseButton type="button" variant="danger" :disabled="saving" @click="ask('link', selectedCustomer)">Generate new link</BaseButton>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <BaseButton type="button" variant="danger" :disabled="saving" @click="ask('link', selectedCustomer)">Revoke sessions</BaseButton>
             <BaseButton type="button" :disabled="saving || !selectedCustomer.email" @click="onSendLink(selectedCustomer)">Send link</BaseButton>
           </div>
           <p v-if="linkError" class="text-xs uppercase tracking-wide text-linear-red" role="alert">{{ linkError }}</p>

@@ -7,36 +7,36 @@ use App\Models\User;
 
 class CustomerPolicy
 {
-    public function viewAny(?User $user): bool
+    public function viewAny(mixed $user): bool
     {
         return $this->allows($user);
     }
 
-    public function view(?User $user, Customer $customer): bool
+    public function view(mixed $user, Customer $customer): bool
     {
         return $this->allows($user);
     }
 
-    public function create(?User $user): bool
+    public function create(mixed $user): bool
     {
         return $this->allows($user);
     }
 
-    public function update(?User $user, Customer $customer): bool
+    public function update(mixed $user, Customer $customer): bool
     {
         return $this->allows($user);
     }
 
-    public function delete(?User $user, Customer $customer): bool
+    public function delete(mixed $user, Customer $customer): bool
     {
         return $this->allows($user);
     }
 
     /**
-     * Any logged-in user is allowed. Replace the body with a Spatie permission check.
+     * Portfolio owners only — never customer portal tokens.
      */
-    private function allows(?User $user): bool
+    private function allows(mixed $user): bool
     {
-        return $user !== null;
+        return $user instanceof User;
     }
 }

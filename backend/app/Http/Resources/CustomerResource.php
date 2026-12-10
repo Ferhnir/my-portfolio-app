@@ -14,6 +14,7 @@ class CustomerResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'uuid' => $this->uuid,
             'name' => $this->name,
             'email' => $this->email,
             'hourly_rate' => $this->hourly_rate,

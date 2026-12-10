@@ -7,6 +7,7 @@ use App\Http\Controllers\CaseStudy\CaseStudyPointController;
 use App\Http\Controllers\CaseStudy\CaseStudySectionController;
 use App\Http\Controllers\CompletedTask\CompletedTaskController;
 use App\Http\Controllers\CompletedTask\CustomerController;
+use App\Http\Controllers\CompletedTask\CustomerPortalController;
 use App\Http\Controllers\CompletedTask\PaymentController;
 use App\Http\Controllers\Contact\ContactMessageController;
 use App\Http\Controllers\CurrencyButtonController;
@@ -41,6 +42,21 @@ Route::get('contact-messages/form', [ContactMessageController::class, 'form'])->
 Route::post('contact-messages', [ContactMessageController::class, 'store'])
     ->middleware('throttle:contact-messages')
     ->name('contact-messages.store');
+
+Route::post('customer-access/request', [CustomerPortalController::class, 'requestLink'])
+    ->middleware('throttle:customer-access-request')
+    ->name('customer-access.request');
+
+Route::post('customer-access/redeem', [CustomerPortalController::class, 'redeem'])
+    ->middleware('throttle:customer-access-redeem')
+    ->name('customer-access.redeem');
+
+Route::middleware(['auth:sanctum', 'customer.portal', 'customer.refresh', 'throttle:customer-portal'])
+    ->prefix('customer')
+    ->group(function () {
+        Route::get('portal', [CustomerPortalController::class, 'show'])->name('customer.portal.show');
+        Route::post('logout', [CustomerPortalController::class, 'logout'])->name('customer.portal.logout');
+    });
 
 Route::get('customer-access/{token}', [CustomerController::class, 'access'])
     ->where('token', '[A-Za-z0-9]{40}')

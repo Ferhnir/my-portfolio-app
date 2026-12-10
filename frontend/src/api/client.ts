@@ -1,4 +1,5 @@
 import { setToken } from '@/auth'
+import { setCustomerToken } from '@/customerAuth'
 import { toastApiError } from '@/toast'
 
 const baseUrl = import.meta.env.VITE_API_URL || 'https://api.portfolio.test'
@@ -16,7 +17,7 @@ interface ApiFailure {
 export interface ApiRequest {
     method?: string
     body?: unknown
-    auth?: boolean
+    auth?: boolean | 'customer'
     toast?: boolean
 }
 
@@ -43,14 +44,22 @@ export async function api<T>(path: string, { method = 'GET', body, auth = true, 
         headers['Content-Type'] = 'application/json'
     }
 
-    let sentToken = false
+    let sentAdminToken = false
+    let sentCustomerToken = false
 
-    if (auth) {
+    if (auth === 'customer') {
+        const token = localStorage.getItem('customer_sanctum_token')
+
+        if (token) {
+            headers.Authorization = `Bearer ${token}`
+            sentCustomerToken = true
+        }
+    } else if (auth) {
         const token = localStorage.getItem('sanctum_token')
 
         if (token) {
             headers.Authorization = `Bearer ${token}`
-            sentToken = true
+            sentAdminToken = true
         }
     }
 
@@ -69,8 +78,12 @@ export async function api<T>(path: string, { method = 'GET', body, auth = true, 
             payload.errors || {},
         )
 
-        if (response.status === 401 && sentToken) {
+        if (response.status === 401 && sentAdminToken) {
             setToken('')
+        }
+
+        if (response.status === 401 && sentCustomerToken) {
+            setCustomerToken('')
         }
 
         if (toast) {

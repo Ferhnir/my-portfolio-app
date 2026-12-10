@@ -55,6 +55,7 @@ export function formatMinutes(minutes: number) {
 
 export interface Customer {
     id: number
+    uuid: string
     name: string
     email: string | null
     hourly_rate: string | null

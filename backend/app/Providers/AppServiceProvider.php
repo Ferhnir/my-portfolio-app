@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Exceptions\ApiException;
 use App\Models\CaseStudy;
 use App\Models\CaseStudySection;
+use App\Models\Customer;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -31,6 +32,7 @@ class AppServiceProvider extends ServiceProvider
     {
         Relation::enforceMorphMap([
             'user' => User::class,
+            'customer' => Customer::class,
             'case_study' => CaseStudy::class,
             'case_study_section' => CaseStudySection::class,
         ]);
@@ -48,6 +50,23 @@ class AppServiceProvider extends ServiceProvider
             }
 
             return $limits;
+        });
+
+        RateLimiter::for('customer-access-request', function (Request $request) {
+            $email = Str::lower(trim((string) $request->input('email')));
+
+            return [
+                Limit::perMinute(5)->by('ip:'.$request->ip()),
+                Limit::perMinute(3)->by('email:'.($email !== '' ? $email : $request->ip())),
+            ];
+        });
+
+        RateLimiter::for('customer-access-redeem', function (Request $request) {
+            return Limit::perMinute(20)->by('ip:'.$request->ip());
+        });
+
+        RateLimiter::for('customer-portal', function (Request $request) {
+            return Limit::perMinute(180)->by('token:'.($request->user()?->id ?? $request->ip()));
         });
     }
 
