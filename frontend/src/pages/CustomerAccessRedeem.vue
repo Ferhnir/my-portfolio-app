@@ -18,7 +18,7 @@ onMounted(async () => {
     try {
         const session = await redeemAccess(uuid, token)
         setCustomerToken(session.sanctum_token)
-        await router.replace({ name: 'customer-portal' })
+        await router.replace({ name: 'completed-tasks' })
     } catch (reason) {
         error.value = reason instanceof ApiError && reason.status === 404
             ? 'This link is invalid or has already been used.'
