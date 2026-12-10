@@ -16,7 +16,7 @@ withDefaults(defineProps<{
   <button
       :type="type"
       :disabled="disabled"
-      class="cursor-pointer text-[11px] font-bold uppercase tracking-widest font-cyber-display px-3 py-2.5 transition duration-150 disabled:opacity-60 disabled:pointer-events-none"
+      class="cursor-pointer rounded-md text-[11px] font-bold uppercase tracking-widest font-cyber-display px-3 py-2.5 transition duration-150 disabled:opacity-60 disabled:pointer-events-none"
       :class="[
           full ? 'w-full' : 'min-w-0 flex-1',
           variant === 'danger'
