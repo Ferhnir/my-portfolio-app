@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import { ApiError } from '@/api/client'
 import { isAuthenticated } from '@/auth'
 import BaseButton from '@/components/BaseButton.vue'
@@ -7,11 +8,13 @@ import BaseDatePicker from '@/components/BaseDatePicker.vue'
 import BaseInput from '@/components/BaseInput.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import CurrencySelect from '@/components/CurrencySelect.vue'
+import CustomerPortalAside from '@/components/CustomerPortalAside.vue'
 import TaskCalendar from '@/components/TaskCalendar.vue'
 import TaskDetailForm from '@/components/TaskDetailForm.vue'
+import { isCustomerAuthenticated, setCustomerToken } from '@/customerAuth'
 import { useCompletedTasks } from '@/composables/useCompletedTasks'
 import { formatMoney } from '@/types/completedTask'
-import type { CalendarTask, CompletedTask, Customer } from '@/types/completedTask'
+import type { CalendarTask, CompletedTask, Customer, SharedCustomer } from '@/types/completedTask'
 
 const name = ref('')
 const email = ref('')
@@ -45,7 +48,41 @@ const pending = ref<{
     task?: CompletedTask
 } | null>(null)
 
-const { customers, saving, error, load, createCustomer, updateRate, sendLink, rotateAccess, addTask, updateTask, recordPayment, removeTask } = useCompletedTasks()
+const {
+    customers,
+    saving,
+    error,
+    load,
+    createCustomer,
+    updateRate,
+    sendLink,
+    rotateAccess,
+    addTask,
+    updateTask,
+    recordPayment,
+    removeTask,
+    requestAccessLink,
+    openPortal,
+    logoutPortal,
+} = useCompletedTasks()
+
+const sharedCustomer = ref<SharedCustomer | null>(null)
+const guestEmail = ref('')
+const guestNotice = ref('')
+const guestError = ref('')
+const guestLoading = ref(false)
+const requestingLink = ref(false)
+
+const sharedCalendarTasks = computed<CalendarTask[]>(() => (sharedCustomer.value?.tasks || []).map((task, index) => ({
+    key: `shared-${index}-${task.completed_on || 'none'}`,
+    title: task.title,
+    notes: task.notes,
+    minutes: task.minutes,
+    status: task.status,
+    completedOn: task.completed_on,
+})))
+
+const signingOut = ref(false)
 
 const visibleCustomers = computed(() => {
     const term = query.value.trim().toLowerCase()
@@ -133,9 +170,64 @@ const calendarTasks = computed<CalendarTask[]>(() => {
     }))
 })
 
+async function loadGuestPortal() {
+    guestLoading.value = true
+    guestError.value = ''
+
+    try {
+        if (isCustomerAuthenticated.value) {
+            sharedCustomer.value = await openPortal()
+            return
+        }
+
+        sharedCustomer.value = null
+    } catch (reason) {
+        sharedCustomer.value = null
+        setCustomerToken('')
+        guestError.value = reason instanceof ApiError && reason.status === 401
+            ? 'Your session expired. Request a new link.'
+            : 'Could not open these tasks.'
+    } finally {
+        guestLoading.value = false
+    }
+}
+
+async function submitGuestRequest() {
+    requestingLink.value = true
+    guestNotice.value = ''
+    guestError.value = ''
+
+    try {
+        guestNotice.value = await requestAccessLink(guestEmail.value.trim())
+        guestEmail.value = ''
+    } catch (reason) {
+        guestError.value = reason instanceof Error ? reason.message : 'Could not send the link.'
+    } finally {
+        requestingLink.value = false
+    }
+}
+
+async function signOutCustomer() {
+    signingOut.value = true
+
+    try {
+        if (isCustomerAuthenticated.value) {
+            await logoutPortal()
+        }
+    } catch {
+        // Clear local session even if the API call fails.
+    } finally {
+        setCustomerToken('')
+        sharedCustomer.value = null
+        signingOut.value = false
+    }
+}
+
 onMounted(async () => {
     if (isAuthenticated.value) {
         await load()
+    } else {
+        await loadGuestPortal()
     }
 
     ready.value = true
@@ -330,19 +422,63 @@ async function onConfirm() {
 
 <template>
   <div class="mx-auto max-w-7xl space-y-8 p-8">
-    <header class="space-y-2 border-b border-linear-border pb-6">
-      <h1 class="flex items-center gap-3 text-[22px] font-bold uppercase tracking-tight text-linear-text">
-        <span class="text-linear-green">//</span>
-        Completed tasks
-      </h1>
-      <p class="text-xs font-medium uppercase tracking-wide text-linear-blue">
-        Work you finished, with a private link for each customer.
-      </p>
+    <header class="flex flex-wrap items-end justify-between gap-4 border-b border-linear-border pb-6">
+      <div class="space-y-2">
+        <h1 class="flex items-center gap-3 text-[22px] font-bold uppercase tracking-tight text-linear-text">
+          <span class="text-linear-green">//</span>
+          Completed tasks
+        </h1>
+        <p v-if="isAuthenticated" class="text-xs font-medium uppercase tracking-wide text-linear-blue">
+          Work you finished, with a private link for each customer.
+        </p>
+        <p v-else-if="sharedCustomer" class="text-xs font-medium uppercase tracking-wide text-linear-blue">
+          Work finished for {{ sharedCustomer.name }}.
+        </p>
+        <p v-else class="text-xs font-medium uppercase tracking-wide text-linear-blue">
+          Request a one-time link to open your calendar.
+        </p>
+      </div>
+
     </header>
 
-    <section v-if="!isAuthenticated" class="max-w-xl rounded-md border border-linear-border bg-linear-surface p-6">
-      <p class="text-xs uppercase tracking-wide text-linear-secondary">Sign in to keep completed tasks for the customers you choose.</p>
-    </section>
+    <template v-if="!isAuthenticated">
+      <p v-if="guestLoading || !ready" class="text-xs uppercase tracking-wide text-linear-secondary">Loading tasks.</p>
+      <p v-else-if="guestError" class="text-xs uppercase tracking-wide text-linear-red" role="alert">{{ guestError }}</p>
+      <div v-else-if="sharedCustomer" class="grid w-full grid-cols-1 gap-4 md:grid-cols-3 md:items-start">
+        <div class="min-w-0 md:col-span-2">
+          <TaskCalendar :tasks="sharedCalendarTasks" />
+        </div>
+        <CustomerPortalAside
+            :balances="sharedCustomer.balances || []"
+            :signing-out="signingOut"
+            @sign-out="signOutCustomer"
+        />
+      </div>
+      <section v-else class="max-w-md space-y-4 border border-linear-border bg-linear-surface p-6">
+        <form class="space-y-4" @submit.prevent="submitGuestRequest">
+          <label class="block space-y-2" for="customer-access-email">
+            <span class="block text-[11px] font-bold uppercase tracking-widest text-linear-secondary">Email</span>
+            <BaseInput
+                id="customer-access-email"
+                v-model="guestEmail"
+                type="email"
+                name="email"
+                autocomplete="email"
+                required
+                placeholder="you@company.com"
+            />
+          </label>
+          <p v-if="guestNotice" class="text-xs uppercase tracking-wide text-linear-green">{{ guestNotice }}</p>
+          <BaseButton type="submit" :disabled="requestingLink || !guestEmail.trim()">
+            {{ requestingLink ? 'Sending…' : 'Send me a link' }}
+          </BaseButton>
+        </form>
+        <p class="text-xs uppercase tracking-wide text-linear-secondary">
+          Owner?
+          <RouterLink class="text-linear-green" :to="{ name: 'login' }">Log in</RouterLink>
+        </p>
+      </section>
+    </template>
 
     <p v-else-if="!ready" class="text-xs uppercase tracking-wide text-linear-secondary">Loading customers.</p>
     <p v-else-if="error" class="text-xs uppercase tracking-wide text-linear-red" role="alert">{{ error }}</p>
