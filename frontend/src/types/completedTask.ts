@@ -53,6 +53,71 @@ export function formatMinutes(minutes: number) {
     return `${hours} h ${rest} min`
 }
 
+export interface Country {
+    code: string
+    name: string
+}
+
+export interface CustomerAddress {
+    id: number
+    label: string | null
+    is_primary: boolean
+    line1: string
+    line2: string | null
+    line3: string | null
+    city: string
+    region: string | null
+    postcode: string
+    country_code: string
+}
+
+export interface AddressDraft {
+    label: string
+    is_primary: boolean
+    line1: string
+    line2: string
+    line3: string
+    city: string
+    region: string
+    postcode: string
+    country_code: string
+}
+
+export function emptyAddressDraft(isPrimary = false): AddressDraft {
+    return {
+        label: '',
+        is_primary: isPrimary,
+        line1: '',
+        line2: '',
+        line3: '',
+        city: '',
+        region: '',
+        postcode: '',
+        country_code: '',
+    }
+}
+
+export function addressPayload(draft: AddressDraft) {
+    return {
+        label: draft.label.trim() || null,
+        is_primary: draft.is_primary,
+        line1: draft.line1.trim(),
+        line2: draft.line2.trim() || null,
+        line3: draft.line3.trim() || null,
+        city: draft.city.trim(),
+        region: draft.region.trim() || null,
+        postcode: draft.postcode.trim(),
+        country_code: draft.country_code,
+    }
+}
+
+export function isAddressDraftComplete(draft: AddressDraft) {
+    return draft.line1.trim() !== ''
+        && draft.city.trim() !== ''
+        && draft.postcode.trim() !== ''
+        && draft.country_code !== ''
+}
+
 export interface Customer {
     id: number
     uuid: string
@@ -60,6 +125,7 @@ export interface Customer {
     email: string | null
     hourly_rate: string | null
     currency: string | null
+    addresses: CustomerAddress[]
     access_token: string
     tasks: CompletedTask[]
     payments: CustomerPayment[]

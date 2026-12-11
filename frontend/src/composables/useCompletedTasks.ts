@@ -1,7 +1,8 @@
 import { ref } from 'vue'
 import { api } from '@/api/client'
 import type { ApiResponse } from '@/api/client'
-import type { CompletedTask, Customer, SharedCustomer } from '@/types/completedTask'
+import { addressPayload } from '@/types/completedTask'
+import type { AddressDraft, CompletedTask, Customer, CustomerAddress, SharedCustomer } from '@/types/completedTask'
 
 export function useCompletedTasks() {
     const customers = ref<Customer[]>([])
@@ -26,18 +27,78 @@ export function useCompletedTasks() {
         }
     }
 
-    async function createCustomer(name: string, email: string, hourlyRate: string, currency: string) {
+    async function createCustomer(
+        name: string,
+        email: string,
+        hourlyRate: string,
+        currency: string,
+        addresses: AddressDraft[],
+    ) {
         saving.value = true
 
         try {
             const response = await api<ApiResponse<Customer>>('/customers', {
                 method: 'POST',
-                body: { name, email, hourly_rate: hourlyRate, currency },
+                body: {
+                    name,
+                    email,
+                    hourly_rate: hourlyRate,
+                    currency,
+                    addresses: addresses.map(addressPayload),
+                },
                 toast: false,
             })
             await load(true)
 
             return response.data
+        } finally {
+            saving.value = false
+        }
+    }
+
+    async function addAddress(customer: Customer, draft: AddressDraft) {
+        saving.value = true
+
+        try {
+            const response = await api<ApiResponse<CustomerAddress>>(`/customers/${customer.id}/addresses`, {
+                method: 'POST',
+                body: addressPayload(draft),
+                toast: false,
+            })
+            await load(true)
+
+            return response.data
+        } finally {
+            saving.value = false
+        }
+    }
+
+    async function updateAddress(customer: Customer, addressId: number, draft: AddressDraft) {
+        saving.value = true
+
+        try {
+            const response = await api<ApiResponse<CustomerAddress>>(`/customers/${customer.id}/addresses/${addressId}`, {
+                method: 'PATCH',
+                body: addressPayload(draft),
+                toast: false,
+            })
+            await load(true)
+
+            return response.data
+        } finally {
+            saving.value = false
+        }
+    }
+
+    async function removeAddress(customer: Customer, addressId: number) {
+        saving.value = true
+
+        try {
+            await api(`/customers/${customer.id}/addresses/${addressId}`, {
+                method: 'DELETE',
+                toast: false,
+            })
+            await load(true)
         } finally {
             saving.value = false
         }
@@ -246,6 +307,9 @@ export function useCompletedTasks() {
         error,
         load,
         createCustomer,
+        addAddress,
+        updateAddress,
+        removeAddress,
         updateRate,
         removeCustomer,
         sendLink,

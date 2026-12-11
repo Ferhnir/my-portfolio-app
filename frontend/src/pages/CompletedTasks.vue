@@ -8,22 +8,32 @@ import BaseDatePicker from '@/components/BaseDatePicker.vue'
 import BaseInput from '@/components/BaseInput.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import CurrencySelect from '@/components/CurrencySelect.vue'
+import CustomerAddressFields from '@/components/CustomerAddressFields.vue'
 import CustomerPortalAside from '@/components/CustomerPortalAside.vue'
 import TaskCalendar from '@/components/TaskCalendar.vue'
 import TaskDetailForm from '@/components/TaskDetailForm.vue'
 import { isCustomerAuthenticated, setCustomerToken } from '@/customerAuth'
 import { useCompletedTasks } from '@/composables/useCompletedTasks'
-import { formatMoney } from '@/types/completedTask'
-import type { CalendarTask, CompletedTask, Customer, SharedCustomer } from '@/types/completedTask'
+import { useCountries } from '@/composables/useCountries'
+import {
+    emptyAddressDraft,
+    formatMoney,
+    isAddressDraftComplete,
+} from '@/types/completedTask'
+import type { AddressDraft, CalendarTask, CompletedTask, Customer, CustomerAddress, SharedCustomer } from '@/types/completedTask'
 
 const name = ref('')
 const email = ref('')
 const hourlyRate = ref('')
 const currency = ref('')
+const addresses = ref<AddressDraft[]>([emptyAddressDraft(true)])
 const nameDraft = ref('')
 const emailDraft = ref('')
 const rateDraft = ref('')
 const currencyDraft = ref('')
+const addressDrafts = ref<Record<number, AddressDraft>>({})
+const newAddress = ref(emptyAddressDraft(false))
+const addingAddress = ref(false)
 const rateError = ref('')
 const editingRate = ref(false)
 const recordingPayment = ref(false)
@@ -54,6 +64,9 @@ const {
     error,
     load,
     createCustomer,
+    addAddress,
+    updateAddress,
+    removeAddress,
     updateRate,
     sendLink,
     rotateAccess,
@@ -65,6 +78,8 @@ const {
     openPortal,
     logoutPortal,
 } = useCompletedTasks()
+
+const { countries, load: loadCountries } = useCountries()
 
 const sharedCustomer = ref<SharedCustomer | null>(null)
 const guestEmail = ref('')
@@ -100,20 +115,95 @@ const visibleCustomers = computed(() => {
 
 const selectedCustomer = computed(() => customers.value.find((customer) => customer.id === selectedId.value) ?? null)
 
+const selectedPrimaryAddress = computed(() => (
+    selectedCustomer.value ? primaryAddress(selectedCustomer.value) : null
+))
+
+function draftFromAddress(address: CustomerAddress): AddressDraft {
+    return {
+        label: address.label ?? '',
+        is_primary: address.is_primary,
+        line1: address.line1,
+        line2: address.line2 ?? '',
+        line3: address.line3 ?? '',
+        city: address.city,
+        region: address.region ?? '',
+        postcode: address.postcode,
+        country_code: address.country_code,
+    }
+}
+
+function syncAddressDrafts(customer: Customer) {
+    addressDrafts.value = Object.fromEntries(
+        (customer.addresses ?? []).map((address) => [address.id, draftFromAddress(address)]),
+    )
+}
+
 function openRate(customer: Customer) {
     nameDraft.value = customer.name
     emailDraft.value = customer.email ?? ''
     rateDraft.value = customer.hourly_rate ?? ''
     currencyDraft.value = customer.currency ?? ''
+    syncAddressDrafts(customer)
+    newAddress.value = emptyAddressDraft((customer.addresses ?? []).length === 0)
+    addingAddress.value = false
     rateError.value = ''
     editingRate.value = true
+    void loadCountries()
 }
 
 function closeRate() {
     if (!saving.value) {
         editingRate.value = false
+        addingAddress.value = false
     }
 }
+
+function countryName(code: string) {
+    return countries.value.find((country) => country.code === code)?.name || code
+}
+
+function primaryAddress(customer: Customer) {
+    return (customer.addresses ?? []).find((address) => address.is_primary) ?? customer.addresses?.[0] ?? null
+}
+
+function formatAddress(address: CustomerAddress) {
+    return [address.line1, address.city, address.postcode, countryName(address.country_code)]
+        .filter(Boolean)
+        .join(', ')
+}
+
+function addCreateAddress() {
+    addresses.value.push(emptyAddressDraft(false))
+}
+
+function removeCreateAddress(index: number) {
+    if (addresses.value.length === 1) {
+        return
+    }
+
+    addresses.value.splice(index, 1)
+
+    if (!addresses.value.some((address) => address.is_primary)) {
+        addresses.value[0].is_primary = true
+    }
+}
+
+function markCreatePrimary(index: number) {
+    addresses.value = addresses.value.map((address, current) => ({
+        ...address,
+        is_primary: current === index,
+    }))
+}
+
+const canCreateCustomer = computed(() => (
+    name.value.trim() !== ''
+    && email.value.trim() !== ''
+    && text(hourlyRate.value) !== ''
+    && currency.value !== ''
+    && addresses.value.length > 0
+    && addresses.value.every(isAddressDraftComplete)
+))
 
 function onRateKey(event: KeyboardEvent) {
     if (event.key === 'Escape') {
@@ -278,17 +368,33 @@ async function onCreateCustomer() {
     notice.value = ''
 
     try {
-        const created = await createCustomer(name.value.trim(), email.value.trim(), text(hourlyRate.value), currency.value)
+        const created = await createCustomer(
+            name.value.trim(),
+            email.value.trim(),
+            text(hourlyRate.value),
+            currency.value,
+            addresses.value,
+        )
         name.value = ''
         email.value = ''
         hourlyRate.value = ''
         currency.value = ''
+        addresses.value = [emptyAddressDraft(true)]
         query.value = ''
         adding.value = false
         selectedId.value = created.id
     } catch (reason) {
         formError.value = reason instanceof ApiError
-            ? reason.errors.currency?.[0] || reason.errors.hourly_rate?.[0] || reason.errors.email?.[0] || reason.errors.name?.[0] || reason.message
+            ? reason.errors['addresses.0.country_code']?.[0]
+                || reason.errors['addresses.0.line1']?.[0]
+                || reason.errors['addresses.0.city']?.[0]
+                || reason.errors['addresses.0.postcode']?.[0]
+                || reason.errors.addresses?.[0]
+                || reason.errors.currency?.[0]
+                || reason.errors.hourly_rate?.[0]
+                || reason.errors.email?.[0]
+                || reason.errors.name?.[0]
+                || reason.message
             : 'Could not add the customer.'
     }
 }
@@ -308,6 +414,74 @@ async function onSaveRate(customer: Customer) {
         rateError.value = reason instanceof ApiError
             ? reason.errors.name?.[0] || reason.errors.email?.[0] || reason.errors.currency?.[0] || reason.errors.hourly_rate?.[0] || reason.message
             : 'Could not save the client.'
+    }
+}
+
+async function onSaveAddress(customer: Customer, addressId: number) {
+    const draft = addressDrafts.value[addressId]
+
+    if (!draft || !isAddressDraftComplete(draft)) {
+        rateError.value = 'Fill line 1, city, postcode, and country.'
+        return
+    }
+
+    rateError.value = ''
+
+    try {
+        await updateAddress(customer, addressId, draft)
+        const refreshed = customers.value.find((item) => item.id === customer.id)
+
+        if (refreshed) {
+            syncAddressDrafts(refreshed)
+        }
+    } catch (reason) {
+        rateError.value = reason instanceof ApiError
+            ? reason.errors.country_code?.[0] || reason.errors.line1?.[0] || reason.errors.city?.[0] || reason.errors.postcode?.[0] || reason.message
+            : 'Could not save the address.'
+    }
+}
+
+async function onAddAddress(customer: Customer) {
+    if (!isAddressDraftComplete(newAddress.value)) {
+        rateError.value = 'Fill line 1, city, postcode, and country.'
+        return
+    }
+
+    rateError.value = ''
+
+    try {
+        await addAddress(customer, newAddress.value)
+        const refreshed = customers.value.find((item) => item.id === customer.id)
+
+        if (refreshed) {
+            syncAddressDrafts(refreshed)
+            newAddress.value = emptyAddressDraft(false)
+            addingAddress.value = false
+        }
+    } catch (reason) {
+        rateError.value = reason instanceof ApiError
+            ? reason.errors.country_code?.[0] || reason.errors.line1?.[0] || reason.errors.city?.[0] || reason.errors.postcode?.[0] || reason.message
+            : 'Could not add the address.'
+    }
+}
+
+async function onRemoveAddress(customer: Customer, addressId: number) {
+    if ((customer.addresses ?? []).length <= 1) {
+        rateError.value = 'Keep at least one address.'
+        return
+    }
+
+    rateError.value = ''
+
+    try {
+        await removeAddress(customer, addressId)
+        const refreshed = customers.value.find((item) => item.id === customer.id)
+
+        if (refreshed) {
+            syncAddressDrafts(refreshed)
+        }
+    } catch (reason) {
+        rateError.value = reason instanceof ApiError ? reason.message : 'Could not remove the address.'
     }
 }
 
@@ -516,8 +690,45 @@ async function onConfirm() {
             <span class="block text-[11px] font-bold uppercase tracking-widest text-linear-secondary">Currency</span>
             <CurrencySelect id="customer-currency" v-model="currency" dropdown />
           </label>
+          <div
+              v-for="(address, index) in addresses"
+              :key="index"
+              class="space-y-3 border-t border-linear-border pt-3"
+          >
+            <div class="flex items-center justify-between gap-3">
+              <p class="text-[11px] font-bold uppercase tracking-widest text-linear-secondary">
+                Address {{ addresses.length > 1 ? index + 1 : '' }}
+              </p>
+              <div class="flex items-center gap-3">
+                <button
+                    v-if="addresses.length > 1"
+                    type="button"
+                    class="cursor-pointer text-[11px] font-bold uppercase tracking-widest text-linear-secondary hover:text-linear-green"
+                    @click="markCreatePrimary(index)"
+                >
+                  {{ address.is_primary ? 'Primary' : 'Make primary' }}
+                </button>
+                <button
+                    v-if="addresses.length > 1"
+                    type="button"
+                    class="cursor-pointer text-[11px] font-bold uppercase tracking-widest text-linear-red"
+                    @click="removeCreateAddress(index)"
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
+            <CustomerAddressFields :id-prefix="`create-address-${index}`" v-model="addresses[index]" />
+          </div>
+          <button
+              type="button"
+              class="cursor-pointer text-[11px] font-bold uppercase tracking-widest text-linear-green"
+              @click="addCreateAddress"
+          >
+            Add another address
+          </button>
           <p v-if="formError" class="text-xs uppercase tracking-wide text-linear-red" role="alert">{{ formError }}</p>
-          <BaseButton type="submit" :disabled="saving || name.trim() === '' || email.trim() === '' || text(hourlyRate) === '' || currency === ''">Add customer</BaseButton>
+          <BaseButton type="submit" :disabled="saving || !canCreateCustomer">Add customer</BaseButton>
         </form>
 
         <p v-if="customers.length === 0" class="text-xs uppercase tracking-wide text-linear-secondary">No customers yet.</p>
@@ -588,6 +799,12 @@ async function onConfirm() {
               </template>
               <span v-else class="text-linear-muted">—</span>
             </p>
+            <p v-if="selectedPrimaryAddress" class="text-xs text-linear-secondary">
+              {{ formatAddress(selectedPrimaryAddress) }}
+              <span v-if="(selectedCustomer.addresses?.length ?? 0) > 1" class="ml-2 uppercase tracking-wide text-linear-muted">
+                +{{ (selectedCustomer.addresses?.length ?? 1) - 1 }} more
+              </span>
+            </p>
             <ul v-if="selectedCustomer.payments.length" class="space-y-1">
               <li v-for="payment in selectedCustomer.payments" :key="payment.id" class="text-xs uppercase tracking-wide text-linear-secondary">
                 {{ payment.paid_on }} · {{ formatMoney(Number(payment.amount), payment.currency) }}
@@ -618,7 +835,7 @@ async function onConfirm() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="rate-title"
-            class="w-full max-w-sm space-y-4 rounded-md border border-linear-border bg-linear-surface p-6"
+            class="max-h-full w-full max-w-lg space-y-4 overflow-y-auto rounded-md border border-linear-border bg-linear-surface p-6"
             @submit.prevent="onSaveRate(selectedCustomer)"
         >
           <div class="flex items-start justify-between gap-4">
@@ -648,8 +865,73 @@ async function onConfirm() {
             <span class="block text-[11px] font-bold uppercase tracking-widest text-linear-secondary">Currency</span>
             <CurrencySelect id="saved-currency" v-model="currencyDraft" dropdown />
           </label>
+          <BaseButton type="submit" :disabled="saving || nameDraft.trim() === '' || text(rateDraft) === '' || currencyDraft === ''">Save client</BaseButton>
+
+          <div class="space-y-4 border-t border-linear-border pt-4">
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-sm font-bold uppercase tracking-widest text-linear-text">Addresses</h3>
+              <button
+                  type="button"
+                  class="cursor-pointer text-[11px] font-bold uppercase tracking-widest text-linear-green"
+                  @click="addingAddress = !addingAddress"
+              >
+                {{ addingAddress ? 'Cancel' : 'Add address' }}
+              </button>
+            </div>
+
+            <div
+                v-for="address in selectedCustomer.addresses ?? []"
+                :key="address.id"
+                class="space-y-3 rounded-md border border-linear-border p-3"
+            >
+              <div class="flex items-center justify-between gap-3">
+                <p class="text-[11px] font-bold uppercase tracking-widest text-linear-secondary">
+                  {{ address.label || 'Address' }}
+                  <span v-if="address.is_primary" class="ml-2 text-linear-green">Primary</span>
+                </p>
+                <button
+                    v-if="(selectedCustomer.addresses?.length ?? 0) > 1"
+                    type="button"
+                    class="cursor-pointer text-[11px] font-bold uppercase tracking-widest text-linear-red"
+                    :disabled="saving"
+                    @click="onRemoveAddress(selectedCustomer, address.id)"
+                >
+                  Remove
+                </button>
+              </div>
+              <CustomerAddressFields
+                  v-if="addressDrafts[address.id]"
+                  :id-prefix="`edit-address-${address.id}`"
+                  v-model="addressDrafts[address.id]"
+                  show-primary
+              />
+              <BaseButton
+                  type="button"
+                  :disabled="saving || !addressDrafts[address.id] || !isAddressDraftComplete(addressDrafts[address.id])"
+                  @click="onSaveAddress(selectedCustomer, address.id)"
+              >
+                Save address
+              </BaseButton>
+            </div>
+
+            <div v-if="addingAddress" class="space-y-3 rounded-md border border-dashed border-linear-border p-3">
+              <p class="text-[11px] font-bold uppercase tracking-widest text-linear-secondary">New address</p>
+              <CustomerAddressFields
+                  id-prefix="new-address"
+                  v-model="newAddress"
+                  :show-primary="(selectedCustomer.addresses?.length ?? 0) > 0"
+              />
+              <BaseButton
+                  type="button"
+                  :disabled="saving || !isAddressDraftComplete(newAddress)"
+                  @click="onAddAddress(selectedCustomer)"
+              >
+                Add address
+              </BaseButton>
+            </div>
+          </div>
+
           <p v-if="rateError" class="text-xs uppercase tracking-wide text-linear-red" role="alert">{{ rateError }}</p>
-          <BaseButton type="submit" :disabled="saving || nameDraft.trim() === '' || text(rateDraft) === '' || currencyDraft === ''">Save</BaseButton>
         </form>
       </div>
     </Teleport>
