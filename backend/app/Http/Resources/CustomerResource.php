@@ -17,6 +17,7 @@ class CustomerResource extends JsonResource
             'uuid' => $this->uuid,
             'name' => $this->name,
             'email' => $this->email,
+            'phone' => $this->phone,
             'hourly_rate' => $this->hourly_rate,
             'currency' => $this->currency,
             'addresses' => $this->whenLoaded(

@@ -17,7 +17,7 @@ use Laravel\Sanctum\NewAccessToken;
 class CustomerService
 {
     /**
-     * @param  array{name: string, email: string, hourly_rate: numeric-string|int|float, currency: string, addresses: list<array{label?: string|null, is_primary?: bool, line1: string, line2?: string|null, line3?: string|null, city: string, region?: string|null, postcode: string, country_code: string}>}  $attributes
+     * @param  array{name: string, email: string, phone?: string|null, hourly_rate: numeric-string|int|float, currency: string, addresses: list<array{label?: string|null, is_primary?: bool, line1: string, line2?: string|null, line3?: string|null, city: string, region?: string|null, postcode: string, country_code: string}>}  $attributes
      */
     public function create(array $attributes): Customer
     {
@@ -26,6 +26,7 @@ class CustomerService
             'name' => $attributes['name'],
             'email' => $attributes['email'],
             'email_hash' => $this->hashEmail($attributes['email']),
+            'phone' => $attributes['phone'] ?? null,
             'hourly_rate' => $attributes['hourly_rate'],
             'currency' => $attributes['currency'],
         ]);
@@ -37,16 +38,18 @@ class CustomerService
     }
 
     /**
-     * @param  array{name: string, email: string|null, hourly_rate: numeric-string|int|float, currency: string}  $attributes
+     * @param  array{name: string, email: string|null, phone?: string|null, hourly_rate: numeric-string|int|float, currency: string}  $attributes
      */
     public function update(Customer $customer, array $attributes): Customer
     {
         $email = $attributes['email'] ?? null;
+        $phone = $attributes['phone'] ?? null;
 
         $customer->fill([
             'name' => $attributes['name'],
             'email' => $email === '' ? null : $email,
             'email_hash' => ($email === null || $email === '') ? null : $this->hashEmail($email),
+            'phone' => $phone === '' ? null : $phone,
             'hourly_rate' => $attributes['hourly_rate'],
             'currency' => $attributes['currency'],
         ])->save();

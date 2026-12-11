@@ -14,6 +14,7 @@ return new class extends Migration
             $table->text('name');
             $table->text('email')->nullable();
             $table->char('email_hash', 64)->nullable()->unique();
+            $table->text('phone')->nullable();
             $table->decimal('hourly_rate', 10, 2)->nullable();
             $table->char('currency', 3)->nullable();
             $table->text('access_token');

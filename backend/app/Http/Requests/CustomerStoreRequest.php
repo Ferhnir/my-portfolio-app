@@ -26,6 +26,12 @@ class CustomerStoreRequest extends FormRequest
             ]);
         }
 
+        if ($this->input('phone') === '') {
+            $this->merge([
+                'phone' => null,
+            ]);
+        }
+
         $addresses = $this->input('addresses');
 
         if (! is_array($addresses)) {
@@ -48,6 +54,7 @@ class CustomerStoreRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:64'],
             'hourly_rate' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:999999.99'],
             'currency' => Currencies::rule(),
             'addresses' => ['required', 'array', 'min:1'],

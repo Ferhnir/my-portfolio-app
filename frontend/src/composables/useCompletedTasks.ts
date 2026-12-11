@@ -1,7 +1,8 @@
 import { ref } from 'vue'
 import { api } from '@/api/client'
 import type { ApiResponse } from '@/api/client'
-import type { CompletedTask, Customer, SharedCustomer } from '@/types/completedTask'
+import { addressPayload } from '@/types/completedTask'
+import type { AddressDraft, CompletedTask, Customer, CustomerAddress, SharedCustomer } from '@/types/completedTask'
 
 export function useCompletedTasks() {
     const customers = ref<Customer[]>([])
@@ -26,13 +27,27 @@ export function useCompletedTasks() {
         }
     }
 
-    async function createCustomer(name: string, email: string, hourlyRate: string, currency: string) {
+    async function createCustomer(details: {
+        name: string
+        email: string
+        phone?: string | null
+        hourlyRate: string
+        currency: string
+        addresses: AddressDraft[]
+    }) {
         saving.value = true
 
         try {
             const response = await api<ApiResponse<Customer>>('/customers', {
                 method: 'POST',
-                body: { name, email, hourly_rate: hourlyRate, currency },
+                body: {
+                    name: details.name,
+                    email: details.email,
+                    phone: details.phone?.trim() || null,
+                    hourly_rate: details.hourlyRate,
+                    currency: details.currency,
+                    addresses: details.addresses.map(addressPayload),
+                },
                 toast: false,
             })
             await load(true)
@@ -43,7 +58,61 @@ export function useCompletedTasks() {
         }
     }
 
-    async function updateRate(customer: Customer, details: { name: string, email: string, hourlyRate: string, currency: string }) {
+    async function addAddress(customer: Customer, draft: AddressDraft) {
+        saving.value = true
+
+        try {
+            const response = await api<ApiResponse<CustomerAddress>>(`/customers/${customer.id}/addresses`, {
+                method: 'POST',
+                body: addressPayload(draft),
+                toast: false,
+            })
+            await load(true)
+
+            return response.data
+        } finally {
+            saving.value = false
+        }
+    }
+
+    async function updateAddress(customer: Customer, addressId: number, draft: AddressDraft) {
+        saving.value = true
+
+        try {
+            const response = await api<ApiResponse<CustomerAddress>>(`/customers/${customer.id}/addresses/${addressId}`, {
+                method: 'PATCH',
+                body: addressPayload(draft),
+                toast: false,
+            })
+            await load(true)
+
+            return response.data
+        } finally {
+            saving.value = false
+        }
+    }
+
+    async function removeAddress(customer: Customer, addressId: number) {
+        saving.value = true
+
+        try {
+            await api(`/customers/${customer.id}/addresses/${addressId}`, {
+                method: 'DELETE',
+                toast: false,
+            })
+            await load(true)
+        } finally {
+            saving.value = false
+        }
+    }
+
+    async function updateRate(customer: Customer, details: {
+        name: string
+        email: string
+        phone?: string | null
+        hourlyRate: string
+        currency: string
+    }) {
         saving.value = true
 
         try {
@@ -52,6 +121,7 @@ export function useCompletedTasks() {
                 body: {
                     name: details.name,
                     email: details.email,
+                    phone: details.phone?.trim() || null,
                     hourly_rate: details.hourlyRate,
                     currency: details.currency,
                 },
@@ -64,6 +134,7 @@ export function useCompletedTasks() {
                     ...customers.value[index],
                     name: response.data.name,
                     email: response.data.email,
+                    phone: response.data.phone,
                     hourly_rate: response.data.hourly_rate,
                     currency: response.data.currency,
                 }
@@ -246,6 +317,9 @@ export function useCompletedTasks() {
         error,
         load,
         createCustomer,
+        addAddress,
+        updateAddress,
+        removeAddress,
         updateRate,
         removeCustomer,
         sendLink,
