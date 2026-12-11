@@ -21,12 +21,7 @@ class CustomerPortalAccessTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user, 'sanctum')
-            ->postJson('/api/customers', [
-                'name' => 'Northwind',
-                'email' => 'buyer@example.com',
-                'hourly_rate' => 150,
-                'currency' => 'EUR',
-            ])
+            ->postJson('/api/customers', $this->customerPayload())
             ->assertCreated();
 
         $this->postJson('/api/customer-access/request', ['email' => 'buyer@example.com'])
@@ -52,12 +47,7 @@ class CustomerPortalAccessTest extends TestCase
         $user = User::factory()->create();
 
         $customerId = $this->actingAs($user, 'sanctum')
-            ->postJson('/api/customers', [
-                'name' => 'Northwind',
-                'email' => 'buyer@example.com',
-                'hourly_rate' => 150,
-                'currency' => 'EUR',
-            ])
+            ->postJson('/api/customers', $this->customerPayload())
             ->json('data.id');
 
         $this->actingAs($user, 'sanctum')
@@ -119,12 +109,7 @@ class CustomerPortalAccessTest extends TestCase
         $user = User::factory()->create();
 
         $customerId = $this->actingAs($user, 'sanctum')
-            ->postJson('/api/customers', [
-                'name' => 'Northwind',
-                'email' => 'buyer@example.com',
-                'hourly_rate' => 150,
-                'currency' => 'EUR',
-            ])
+            ->postJson('/api/customers', $this->customerPayload())
             ->json('data.id');
 
         $this->actingAs($user, 'sanctum')
@@ -150,12 +135,7 @@ class CustomerPortalAccessTest extends TestCase
         $user = User::factory()->create();
 
         $created = $this->actingAs($user, 'sanctum')
-            ->postJson('/api/customers', [
-                'name' => 'Northwind',
-                'email' => 'buyer@example.com',
-                'hourly_rate' => 150,
-                'currency' => 'EUR',
-            ])
+            ->postJson('/api/customers', $this->customerPayload())
             ->assertCreated();
 
         $customerId = $created->json('data.id');

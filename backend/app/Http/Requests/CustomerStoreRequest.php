@@ -2,12 +2,15 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ValidatesAddressFields;
 use App\Support\Currencies;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class CustomerStoreRequest extends FormRequest
 {
+    use ValidatesAddressFields;
+
     public function authorize(): bool
     {
         return true;
@@ -22,6 +25,19 @@ class CustomerStoreRequest extends FormRequest
                 'currency' => strtoupper($currency),
             ]);
         }
+
+        $addresses = $this->input('addresses');
+
+        if (! is_array($addresses)) {
+            return;
+        }
+
+        $this->merge([
+            'addresses' => array_map(
+                fn (mixed $address) => is_array($address) ? $this->normalizeAddress($address) : $address,
+                $addresses,
+            ),
+        ]);
     }
 
     /**
@@ -34,6 +50,8 @@ class CustomerStoreRequest extends FormRequest
             'email' => ['required', 'string', 'email', 'max:255'],
             'hourly_rate' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:999999.99'],
             'currency' => Currencies::rule(),
+            'addresses' => ['required', 'array', 'min:1'],
+            ...$this->addressFieldRules('addresses.*'),
         ];
     }
 
@@ -44,6 +62,9 @@ class CustomerStoreRequest extends FormRequest
     {
         return [
             'currency.in' => 'Select a currency.',
+            'addresses.required' => 'Add at least one address.',
+            'addresses.min' => 'Add at least one address.',
+            'addresses.*.country_code.in' => 'Select a country.',
         ];
     }
 }
