@@ -24,10 +24,15 @@ class CompletedTaskTest extends TestCase
         $user = User::factory()->create();
 
         $created = $this->actingAs($user, 'sanctum')
-            ->postJson('/api/customers', ['name' => 'Northwind', 'email' => 'buyer@example.com', 'hourly_rate' => 150, 'currency' => 'EUR'])
+            ->postJson('/api/customers', $this->customerPayload())
             ->assertCreated()
             ->assertJsonPath('data.name', 'Northwind')
-            ->assertJsonPath('data.currency', 'EUR');
+            ->assertJsonPath('data.currency', 'EUR')
+            ->assertJsonPath('data.addresses.0.line1', '10 Market Street')
+            ->assertJsonPath('data.addresses.0.city', 'London')
+            ->assertJsonPath('data.addresses.0.postcode', 'EC1A 1BB')
+            ->assertJsonPath('data.addresses.0.country_code', 'GB')
+            ->assertJsonPath('data.addresses.0.is_primary', true);
 
         $customerId = $created->json('data.id');
         $token = $created->json('data.access_token');
@@ -87,11 +92,11 @@ class CompletedTaskTest extends TestCase
         $user = User::factory()->create();
 
         $first = $this->actingAs($user, 'sanctum')
-            ->postJson('/api/customers', ['name' => 'Northwind', 'email' => 'buyer@example.com', 'hourly_rate' => 150, 'currency' => 'EUR'])
+            ->postJson('/api/customers', $this->customerPayload())
             ->assertCreated();
 
         $second = $this->actingAs($user, 'sanctum')
-            ->postJson('/api/customers', ['name' => 'Contoso', 'email' => 'contoso@example.com', 'hourly_rate' => 120, 'currency' => 'USD'])
+            ->postJson('/api/customers', $this->customerPayload(['name' => 'Contoso', 'email' => 'contoso@example.com', 'hourly_rate' => 120, 'currency' => 'USD']))
             ->assertCreated();
 
         $this->actingAs($user, 'sanctum')
@@ -116,7 +121,7 @@ class CompletedTaskTest extends TestCase
         $user = User::factory()->create();
 
         $created = $this->actingAs($user, 'sanctum')
-            ->postJson('/api/customers', ['name' => 'Northwind', 'email' => 'buyer@example.com', 'hourly_rate' => 150, 'currency' => 'EUR'])
+            ->postJson('/api/customers', $this->customerPayload())
             ->assertCreated();
 
         $old = $created->json('data.access_token');
@@ -139,7 +144,7 @@ class CompletedTaskTest extends TestCase
         $user = User::factory()->create();
 
         $created = $this->actingAs($user, 'sanctum')
-            ->postJson('/api/customers', ['name' => 'Northwind', 'email' => 'buyer@example.com', 'hourly_rate' => 150, 'currency' => 'EUR'])
+            ->postJson('/api/customers', $this->customerPayload())
             ->assertCreated();
 
         $uuid = $created->json('data.uuid');
@@ -159,12 +164,7 @@ class CompletedTaskTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user, 'sanctum')
-            ->postJson('/api/customers', [
-                'name' => 'Northwind',
-                'email' => 'buyer@example.com',
-                'hourly_rate' => 150,
-                'currency' => 'ZZZ',
-            ])
+            ->postJson('/api/customers', $this->customerPayload(['currency' => 'ZZZ']))
             ->assertUnprocessable()
             ->assertJsonValidationErrors('currency');
     }
@@ -174,7 +174,7 @@ class CompletedTaskTest extends TestCase
         $user = User::factory()->create();
 
         $customerId = $this->actingAs($user, 'sanctum')
-            ->postJson('/api/customers', ['name' => 'Northwind', 'email' => 'buyer@example.com', 'hourly_rate' => 100, 'currency' => 'GBP'])
+            ->postJson('/api/customers', $this->customerPayload(['hourly_rate' => 100, 'currency' => 'GBP']))
             ->json('data.id');
 
         $first = $this->task($user, $customerId, 100, '2026-11-01');
@@ -239,11 +239,11 @@ class CompletedTaskTest extends TestCase
         $user = User::factory()->create();
 
         $first = $this->actingAs($user, 'sanctum')
-            ->postJson('/api/customers', ['name' => 'Northwind', 'email' => 'buyer@example.com', 'hourly_rate' => 150, 'currency' => 'EUR'])
+            ->postJson('/api/customers', $this->customerPayload())
             ->json('data.id');
 
         $second = $this->actingAs($user, 'sanctum')
-            ->postJson('/api/customers', ['name' => 'Contoso', 'email' => 'contoso@example.com', 'hourly_rate' => 120, 'currency' => 'USD'])
+            ->postJson('/api/customers', $this->customerPayload(['name' => 'Contoso', 'email' => 'contoso@example.com', 'hourly_rate' => 120, 'currency' => 'USD']))
             ->json('data.id');
 
         $taskId = $this->actingAs($user, 'sanctum')
@@ -274,7 +274,7 @@ class CompletedTaskTest extends TestCase
         $user = User::factory()->create();
 
         $customerId = $this->actingAs($user, 'sanctum')
-            ->postJson('/api/customers', ['name' => 'Northwind', 'email' => 'buyer@example.com', 'hourly_rate' => 150, 'currency' => 'EUR'])
+            ->postJson('/api/customers', $this->customerPayload())
             ->json('data.id');
 
         $this->actingAs($user, 'sanctum')
@@ -288,7 +288,8 @@ class CompletedTaskTest extends TestCase
             ->assertJsonPath('data.name', 'Contoso')
             ->assertJsonPath('data.email', null)
             ->assertJsonPath('data.hourly_rate', '90.00')
-            ->assertJsonPath('data.currency', 'GBP');
+            ->assertJsonPath('data.currency', 'GBP')
+            ->assertJsonPath('data.addresses.0.line1', '10 Market Street');
     }
 
     private function task(Authenticatable $user, int $customerId, int $rate, string $date): int

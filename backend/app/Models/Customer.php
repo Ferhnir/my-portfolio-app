@@ -33,6 +33,13 @@ class Customer extends Authenticatable
         ];
     }
 
+    public function addresses(): HasMany
+    {
+        return $this->hasMany(Address::class)
+            ->orderByDesc('is_primary')
+            ->orderBy('id');
+    }
+
     public function completedTasks(): HasMany
     {
         return $this->hasMany(CompletedTask::class);

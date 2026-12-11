@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Mail\CustomerAccessLink;
+use App\Models\Address;
 use App\Models\CompletedTask;
 use App\Models\Customer;
 use App\Models\CustomerMagicLink;
@@ -16,7 +17,7 @@ use Laravel\Sanctum\NewAccessToken;
 class CustomerService
 {
     /**
-     * @param  array{name: string, email: string, hourly_rate: numeric-string|int|float, currency: string}  $attributes
+     * @param  array{name: string, email: string, hourly_rate: numeric-string|int|float, currency: string, addresses: list<array{label?: string|null, is_primary?: bool, line1: string, line2?: string|null, line3?: string|null, city: string, region?: string|null, postcode: string, country_code: string}>}  $attributes
      */
     public function create(array $attributes): Customer
     {
@@ -30,8 +31,9 @@ class CustomerService
         ]);
         $this->issueLegacyToken($customer);
         $customer->save();
+        $this->createAddresses($customer, $attributes['addresses']);
 
-        return $customer->load('completedTasks');
+        return $customer->load(['completedTasks', 'addresses']);
     }
 
     /**
@@ -150,10 +152,78 @@ class CustomerService
     public function list(): Collection
     {
         return Customer::query()
-            ->with(['completedTasks.paymentAllocations', 'payments.allocations'])
+            ->with(['completedTasks.paymentAllocations', 'payments.allocations', 'addresses'])
             ->orderBy('id')
             ->get()
             ->each(fn (Customer $customer) => $this->sortTasks($customer));
+    }
+
+    /**
+     * @return Collection<int, Address>
+     */
+    public function listAddresses(Customer $customer): Collection
+    {
+        return $customer->addresses()
+            ->orderByDesc('is_primary')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * @param  array{label?: string|null, is_primary?: bool, line1: string, line2?: string|null, line3?: string|null, city: string, region?: string|null, postcode: string, country_code: string}  $attributes
+     */
+    public function addAddress(Customer $customer, array $attributes): Address
+    {
+        return DB::transaction(function () use ($customer, $attributes) {
+            $address = $customer->addresses()->create($this->addressAttributes($attributes, $customer->addresses()->doesntExist()));
+
+            if ($address->is_primary) {
+                $this->clearOtherPrimaryAddresses($customer, $address);
+            }
+
+            return $address;
+        });
+    }
+
+    /**
+     * @param  array{label?: string|null, is_primary?: bool, line1: string, line2?: string|null, line3?: string|null, city: string, region?: string|null, postcode: string, country_code: string}  $attributes
+     */
+    public function updateAddress(Address $address, array $attributes): Address
+    {
+        return DB::transaction(function () use ($address, $attributes) {
+            $makePrimary = array_key_exists('is_primary', $attributes)
+                ? (bool) $attributes['is_primary']
+                : $address->is_primary;
+
+            $address->fill($this->addressAttributes([
+                ...$attributes,
+                'is_primary' => $makePrimary,
+            ]))->save();
+
+            if ($address->is_primary) {
+                $this->clearOtherPrimaryAddresses($address->customer, $address);
+            } elseif ($address->customer->addresses()->where('is_primary', true)->doesntExist()) {
+                $address->forceFill(['is_primary' => true])->save();
+            }
+
+            return $address->refresh();
+        });
+    }
+
+    public function deleteAddress(Customer $customer, Address $address): void
+    {
+        DB::transaction(function () use ($customer, $address) {
+            $wasPrimary = $address->is_primary;
+            $address->delete();
+
+            if ($wasPrimary) {
+                $next = $customer->addresses()->orderBy('id')->first();
+
+                if ($next !== null) {
+                    $next->forceFill(['is_primary' => true])->save();
+                }
+            }
+        });
     }
 
     /**
@@ -230,9 +300,56 @@ class CustomerService
         return hash('sha256', Str::lower(trim($email)));
     }
 
+    /**
+     * @param  list<array{label?: string|null, is_primary?: bool, line1: string, line2?: string|null, line3?: string|null, city: string, region?: string|null, postcode: string, country_code: string}>  $addresses
+     */
+    private function createAddresses(Customer $customer, array $addresses): void
+    {
+        $hasPrimary = collect($addresses)->contains(fn (array $address) => ($address['is_primary'] ?? false) === true);
+
+        foreach (array_values($addresses) as $index => $attributes) {
+            $customer->addresses()->create(
+                $this->addressAttributes($attributes, ! $hasPrimary && $index === 0),
+            );
+        }
+
+        $primaries = $customer->addresses()->where('is_primary', true)->orderBy('id')->get();
+
+        if ($primaries->count() > 1) {
+            $primaries->slice(1)->each(fn (Address $address) => $address->forceFill(['is_primary' => false])->save());
+        }
+    }
+
+    /**
+     * @param  array{label?: string|null, is_primary?: bool, line1: string, line2?: string|null, line3?: string|null, city: string, region?: string|null, postcode: string, country_code: string}  $attributes
+     * @return array{label: string|null, is_primary: bool, line1: string, line2: string|null, line3: string|null, city: string, region: string|null, postcode: string, country_code: string}
+     */
+    private function addressAttributes(array $attributes, bool $forcePrimary = false): array
+    {
+        return [
+            'label' => $attributes['label'] ?? null,
+            'is_primary' => $forcePrimary || (($attributes['is_primary'] ?? false) === true),
+            'line1' => $attributes['line1'],
+            'line2' => $attributes['line2'] ?? null,
+            'line3' => $attributes['line3'] ?? null,
+            'city' => $attributes['city'],
+            'region' => $attributes['region'] ?? null,
+            'postcode' => $attributes['postcode'],
+            'country_code' => $attributes['country_code'],
+        ];
+    }
+
+    private function clearOtherPrimaryAddresses(Customer $customer, Address $address): void
+    {
+        $customer->addresses()
+            ->whereKeyNot($address->id)
+            ->where('is_primary', true)
+            ->update(['is_primary' => false]);
+    }
+
     private function present(Customer $customer): Customer
     {
-        $customer->loadMissing(['completedTasks.paymentAllocations', 'payments.allocations']);
+        $customer->loadMissing(['completedTasks.paymentAllocations', 'payments.allocations', 'addresses']);
         $this->sortTasks($customer);
 
         return $customer;

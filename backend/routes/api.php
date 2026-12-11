@@ -5,11 +5,13 @@ use App\Http\Controllers\CaseStudy\CaseStudyBlockController;
 use App\Http\Controllers\CaseStudy\CaseStudyController;
 use App\Http\Controllers\CaseStudy\CaseStudyPointController;
 use App\Http\Controllers\CaseStudy\CaseStudySectionController;
+use App\Http\Controllers\CompletedTask\AddressController;
 use App\Http\Controllers\CompletedTask\CompletedTaskController;
 use App\Http\Controllers\CompletedTask\CustomerController;
 use App\Http\Controllers\CompletedTask\CustomerPortalController;
 use App\Http\Controllers\CompletedTask\PaymentController;
 use App\Http\Controllers\Contact\ContactMessageController;
+use App\Http\Controllers\CountryController;
 use App\Http\Controllers\CurrencyButtonController;
 use App\Http\Controllers\Education\CertificateController;
 use App\Http\Controllers\Education\CourseController;
@@ -165,6 +167,11 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::put('settings/currency-buttons', [CurrencyButtonController::class, 'update'])->name('settings.currency-buttons.update');
 
     /* ========================================= */
+    /* LOOKUPS */
+    /* ========================================= */
+    Route::get('countries', [CountryController::class, 'index'])->name('countries.index');
+
+    /* ========================================= */
     /* COMPLETED TASKS */
     /* ========================================= */
     Route::get('customers', [CustomerController::class, 'index'])->name('customers.index');
@@ -174,6 +181,14 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::post('customers/{customer}/access-token', [CustomerController::class, 'rotate'])->name('customers.access.rotate');
     Route::post('customers/{customer}/access-link', [CustomerController::class, 'send'])->name('customers.access.send');
     Route::post('customers/{customer}/payments', [PaymentController::class, 'store'])->name('customers.payments.store');
+
+    Route::apiResource('customers.addresses', AddressController::class)
+        ->only(['index', 'store', 'update', 'destroy'])
+        ->scoped()
+        ->parameters([
+            'customers' => 'customer',
+            'addresses' => 'address',
+        ]);
 
     Route::apiResource('customers.completed-tasks', CompletedTaskController::class)
         ->only(['store', 'update', 'destroy'])
