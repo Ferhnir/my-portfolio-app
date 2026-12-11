@@ -27,24 +27,26 @@ export function useCompletedTasks() {
         }
     }
 
-    async function createCustomer(
-        name: string,
-        email: string,
-        hourlyRate: string,
-        currency: string,
-        addresses: AddressDraft[],
-    ) {
+    async function createCustomer(details: {
+        name: string
+        email: string
+        phone?: string | null
+        hourlyRate: string
+        currency: string
+        addresses: AddressDraft[]
+    }) {
         saving.value = true
 
         try {
             const response = await api<ApiResponse<Customer>>('/customers', {
                 method: 'POST',
                 body: {
-                    name,
-                    email,
-                    hourly_rate: hourlyRate,
-                    currency,
-                    addresses: addresses.map(addressPayload),
+                    name: details.name,
+                    email: details.email,
+                    phone: details.phone?.trim() || null,
+                    hourly_rate: details.hourlyRate,
+                    currency: details.currency,
+                    addresses: details.addresses.map(addressPayload),
                 },
                 toast: false,
             })
@@ -104,7 +106,13 @@ export function useCompletedTasks() {
         }
     }
 
-    async function updateRate(customer: Customer, details: { name: string, email: string, hourlyRate: string, currency: string }) {
+    async function updateRate(customer: Customer, details: {
+        name: string
+        email: string
+        phone?: string | null
+        hourlyRate: string
+        currency: string
+    }) {
         saving.value = true
 
         try {
@@ -113,6 +121,7 @@ export function useCompletedTasks() {
                 body: {
                     name: details.name,
                     email: details.email,
+                    phone: details.phone?.trim() || null,
                     hourly_rate: details.hourlyRate,
                     currency: details.currency,
                 },
@@ -125,6 +134,7 @@ export function useCompletedTasks() {
                     ...customers.value[index],
                     name: response.data.name,
                     email: response.data.email,
+                    phone: response.data.phone,
                     hourly_rate: response.data.hourly_rate,
                     currency: response.data.currency,
                 }

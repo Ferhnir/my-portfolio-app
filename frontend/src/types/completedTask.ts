@@ -123,6 +123,7 @@ export interface Customer {
     uuid: string
     name: string
     email: string | null
+    phone: string | null
     hourly_rate: string | null
     currency: string | null
     addresses: CustomerAddress[]
