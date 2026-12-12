@@ -12,7 +12,6 @@ import CurrencySelect from '@/components/CurrencySelect.vue'
 import CustomerAddressFields from '@/components/CustomerAddressFields.vue'
 import CustomerPortalAside from '@/components/CustomerPortalAside.vue'
 import TaskCalendar from '@/components/TaskCalendar.vue'
-import TaskDetailForm from '@/components/TaskDetailForm.vue'
 import { isCustomerAuthenticated, setCustomerToken } from '@/customerAuth'
 import { useCompletedTasks } from '@/composables/useCompletedTasks'
 import { useCountries } from '@/composables/useCountries'
@@ -45,7 +44,6 @@ const ready = ref(false)
 const selectedId = ref<number | null>(null)
 const formError = ref('')
 const taskError = ref('')
-const taskRevision = ref(0)
 const linkError = ref('')
 const notice = ref('')
 const confirmError = ref('')
@@ -459,7 +457,6 @@ async function onSaveTask(customer: Customer, task: CalendarTask | null, date: s
         }
 
         await addTask(customer, { ...payload, completedOn: date })
-        taskRevision.value += 1
     } catch (reason) {
         taskError.value = reason instanceof ApiError ? reason.message : 'Could not save the task.'
     }
@@ -678,22 +675,19 @@ async function onConfirm() {
       <div class="min-w-0 flex-1 space-y-6">
         <p v-if="notice" class="break-all text-xs text-linear-green" role="status">{{ notice }}</p>
         <p v-if="!selectedCustomer" class="text-xs uppercase tracking-wide text-linear-secondary">Load a customer to see their tasks.</p>
-        <TaskCalendar :key="selectedId ?? 'none'" :tasks="calendarTasks" @remove="removeFromCalendar">
-          <template v-if="selectedCustomer" #detail="{ task, adding, date, remove }">
-            <TaskDetailForm
-                v-if="task || adding"
-                :task="task"
-                :revision="taskRevision"
-                :pending="saving"
-                :default-rate="selectedCustomer.hourly_rate"
-                :default-currency="selectedCustomer.currency"
-                @save="onSaveTask(selectedCustomer, task, date || '', $event)"
-                @remove="task && remove(task.key)"
-            />
-            <p v-else class="text-xs uppercase tracking-wide text-linear-secondary">No tasks on this day.</p>
-            <p v-if="taskError" class="mt-3 text-xs uppercase tracking-wide text-linear-red" role="alert">{{ taskError }}</p>
-          </template>
-        </TaskCalendar>
+        <TaskCalendar
+            :key="selectedId ?? 'none'"
+            :tasks="calendarTasks"
+            editable
+            :pending="saving"
+            :error="taskError || (!selectedCustomer ? 'Select a client before saving a task.' : (!selectedCustomer.currency ? 'Set the client currency before adding tasks.' : ''))"
+            :default-rate="selectedCustomer?.hourly_rate"
+            :default-currency="selectedCustomer?.currency"
+            :client-name="selectedCustomer?.name"
+            :client-email="selectedCustomer?.email"
+            @remove="removeFromCalendar"
+            @save="(payload, date, task) => selectedCustomer && onSaveTask(selectedCustomer, task, date, payload)"
+        />
 
         <article v-if="selectedCustomer" class="relative max-w-3xl space-y-4 rounded-md border border-linear-border bg-linear-surface p-6">
           <button

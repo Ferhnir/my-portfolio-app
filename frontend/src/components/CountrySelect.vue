@@ -20,7 +20,7 @@ onMounted(() => {
       v-model="model"
       name="country_code"
       required
-      class="w-full cursor-pointer rounded-md border border-linear-border bg-linear-field px-3 py-2 text-xs font-cyber-display text-linear-text outline-none focus:border-linear-border-hover"
+      class="w-full cursor-pointer rounded-md border border-linear-border bg-linear-field py-2 pl-3 pr-9 text-xs font-cyber-display text-linear-text outline-none focus:border-linear-border-hover"
   >
     <option value="" disabled>Select a country</option>
     <option v-for="country in countries" :key="country.code" :value="country.code">

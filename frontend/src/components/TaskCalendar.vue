@@ -1,32 +1,46 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, provide, ref, watch } from 'vue'
-import BaseButton from '@/components/BaseButton.vue'
-import BaseInput from '@/components/BaseInput.vue'
-import { taskDayActionsKey } from '@/components/taskDayActions'
-import type { TaskDayActions } from '@/components/taskDayActions'
+import { computed, onUnmounted, ref, watch } from 'vue'
+import CreateTaskModal from '@/components/CreateTaskModal.vue'
+import ViewTaskModal from '@/components/ViewTaskModal.vue'
 import { formatMinutes, formatMoney } from '@/types/completedTask'
 import type { CalendarTask } from '@/types/completedTask'
 
 const props = defineProps<{
     tasks: CalendarTask[]
+    editable?: boolean
+    pending?: boolean
+    error?: string
+    defaultRate?: string | null
+    defaultCurrency?: string | null
+    clientName?: string | null
+    clientEmail?: string | null
 }>()
 
 const emit = defineEmits<{
     remove: [key: string]
+    save: [payload: {
+        title: string
+        notes: string
+        minutes: number
+        hourlyRate: string
+        currency: string
+    }, date: string, task: CalendarTask | null]
 }>()
-
-const dayActions = ref<TaskDayActions | null>(null)
-const draggingKey = ref<string | null>(null)
-const dropActive = ref(false)
-const draftRow = ref<HTMLButtonElement | null>(null)
-provide(taskDayActionsKey, dayActions)
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const today = new Date()
 const year = ref(today.getFullYear())
 const month = ref(today.getMonth())
 const selected = ref<string | null>(null)
-const activeKey = ref<string | null>(null)
+const editorOpen = ref(false)
+const editingTask = ref<CalendarTask | null>(null)
+const viewingTask = ref<CalendarTask | null>(null)
+const filter = ref<'all' | 'active' | 'completed'>('all')
+const search = ref('')
+const page = ref(1)
+const pageSize = 5
+const viewOpen = computed(() => viewingTask.value !== null)
+const columnCount = computed(() => (props.editable ? 7 : 6))
 
 const monthLabel = computed(() => new Date(year.value, month.value, 1).toLocaleString('en-US', {
     month: 'long',
@@ -58,7 +72,6 @@ const cells = computed(() => {
     const days = Array.from({ length: count }, (_, index) => {
         const day = index + 1
         const date = `${year.value}-${pad(month.value + 1)}-${pad(day)}`
-
         const dayTasks = tasksByDay.value.get(date) ?? []
         const minutes = dayTasks.reduce((total, task) => total + (task.minutes || 0), 0)
 
@@ -79,11 +92,13 @@ const cells = computed(() => {
 
 const selectedTasks = computed(() => selected.value ? tasksByDay.value.get(selected.value) ?? [] : [])
 
-const activeTask = computed(() => selectedTasks.value.find((task) => task.key === activeKey.value) ?? null)
-
 const dayMinutes = computed(() => selectedTasks.value.reduce((total, task) => total + (task.minutes || 0), 0))
 
 const dayAmount = computed(() => moneyFor(selectedTasks.value))
+
+const activeCount = computed(() => selectedTasks.value.filter((task) => task.status !== 'paid').length)
+
+const completedCount = computed(() => selectedTasks.value.filter((task) => task.status === 'paid').length)
 
 const selectedLabel = computed(() => {
     if (!selected.value) {
@@ -95,6 +110,43 @@ const selectedLabel = computed(() => {
         month: 'long',
         year: 'numeric',
     })
+})
+
+const filteredTasks = computed(() => {
+    const query = search.value.trim().toLowerCase()
+
+    return selectedTasks.value.filter((task) => {
+        if (filter.value === 'active' && task.status === 'paid') {
+            return false
+        }
+
+        if (filter.value === 'completed' && task.status !== 'paid') {
+            return false
+        }
+
+        if (!query) {
+            return true
+        }
+
+        return `${task.title} ${task.notes || ''}`.toLowerCase().includes(query)
+    })
+})
+
+const pageCount = computed(() => Math.max(1, Math.ceil(filteredTasks.value.length / pageSize)))
+
+const pagedTasks = computed(() => {
+    const start = (page.value - 1) * pageSize
+    return filteredTasks.value.slice(start, start + pageSize)
+})
+
+watch([filter, search, selected], () => {
+    page.value = 1
+})
+
+watch(pageCount, (count) => {
+    if (page.value > count) {
+        page.value = count
+    }
 })
 
 function pad(value: number) {
@@ -145,131 +197,118 @@ function shiftMonth(offset: number) {
 
 function paymentLabel(task: CalendarTask) {
     if (task.status === 'paid') {
-        return 'Paid'
+        return 'Completed'
     }
 
     if (task.status === 'partial') {
-        return 'Partly paid'
+        return 'Active'
     }
 
-    return 'Unpaid'
+    return 'Active'
 }
 
-function statusClass(task: CalendarTask) {
-    if (task.status === 'paid') {
-        return 'text-linear-green'
+function statusDotClass(task: CalendarTask) {
+    return task.status === 'paid' ? 'bg-linear-muted' : 'bg-linear-green'
+}
+
+function statusTextClass(task: CalendarTask) {
+    return task.status === 'paid' ? 'text-linear-secondary' : 'text-linear-text'
+}
+
+function taskIcon(task: CalendarTask) {
+    const icons = ['code', 'palette', 'file-lines', 'briefcase', 'terminal'] as const
+    let hash = 0
+
+    for (const char of task.title) {
+        hash = (hash + char.charCodeAt(0)) % icons.length
     }
 
-    if (task.status === 'partial') {
-        return 'text-linear-blue'
+    return icons[hash]
+}
+
+function taskRate(task: CalendarTask) {
+    if (!task.hourlyRate) {
+        return '—'
     }
 
-    return 'text-linear-red'
+    if (task.currency) {
+        return formatMoney(Number(task.hourlyRate), task.currency)
+    }
+
+    return task.hourlyRate
+}
+
+function taskValue(task: CalendarTask) {
+    if (!task.value || !task.currency) {
+        return '—'
+    }
+
+    return formatMoney(Number(task.value), task.currency)
 }
 
 function openDay(date: string) {
     selected.value = date
-    const tasks = tasksByDay.value.get(date) ?? []
-    activeKey.value = tasks[0]?.key ?? null
+    filter.value = 'all'
+    search.value = ''
+    page.value = 1
+    editorOpen.value = false
+    editingTask.value = null
+    viewingTask.value = null
 }
 
-const draftTitle = computed(() => dayActions.value?.draft?.title.trim() ?? '')
-
-const draftLength = computed(() => {
-    const minutes = Number(dayActions.value?.draft?.minutes)
-
-    if (!Number.isInteger(minutes) || minutes <= 0) {
-        return '—'
-    }
-
-    return formatMinutes(minutes)
-})
-
-watch(activeKey, (key) => {
-    if (key !== 'new') {
+function closeDay() {
+    if (editorOpen.value || viewOpen.value) {
         return
     }
 
-    void nextTick(() => draftRow.value?.scrollIntoView({ block: 'nearest' }))
-})
+    selected.value = null
+}
 
-watch(selectedTasks, (tasks, previous) => {
+function openCreate() {
+    viewingTask.value = null
+    editingTask.value = null
+    editorOpen.value = true
+}
+
+function openView(task: CalendarTask) {
+    viewingTask.value = task
+}
+
+function closeView() {
+    viewingTask.value = null
+}
+
+function openEdit(task: CalendarTask) {
+    viewingTask.value = null
+    editingTask.value = task
+    editorOpen.value = true
+}
+
+function closeEditor() {
+    editorOpen.value = false
+    editingTask.value = null
+}
+
+function notesPreview(task: CalendarTask) {
+    const notes = task.notes?.trim()
+
+    if (!notes) {
+        return '—'
+    }
+
+    return notes
+}
+
+function onSave(payload: { title: string, notes: string, minutes: number, hourlyRate: string, currency: string }) {
     if (!selected.value) {
         return
     }
 
-    if (activeKey.value === 'new') {
-        const known = new Set((previous ?? []).map((task) => task.key))
-        const created = [...tasks].reverse().find((task) => !known.has(task.key))
-
-        if (created) {
-            activeKey.value = created.key
-        }
-
-        return
-    }
-
-    if (activeKey.value && tasks.some((task) => task.key === activeKey.value)) {
-        return
-    }
-
-    activeKey.value = tasks[0]?.key ?? null
-})
-
-function closeDay() {
-    selected.value = null
+    emit('save', payload, selected.value, editingTask.value)
 }
 
-function onRemove(key: string) {
-    emit('remove', key)
-}
-
-function onDragStart(key: string, event: DragEvent) {
-    draggingKey.value = key
-    event.dataTransfer?.setData('text/plain', key)
-
-    if (event.dataTransfer) {
-        event.dataTransfer.effectAllowed = 'move'
-    }
-}
-
-function onDragEnd() {
-    draggingKey.value = null
-    dropActive.value = false
-}
-
-function onDragOver(event: DragEvent) {
-    if (!draggingKey.value) {
-        return
-    }
-
-    event.preventDefault()
-
-    if (event.dataTransfer) {
-        event.dataTransfer.dropEffect = 'move'
-    }
-}
-
-function onDragLeave(event: DragEvent) {
-    const next = event.relatedTarget
-    const current = event.currentTarget
-
-    if (current instanceof Node && next instanceof Node && current.contains(next)) {
-        return
-    }
-
-    dropActive.value = false
-}
-
-function onDrop(event: DragEvent) {
-    event.preventDefault()
-    const key = event.dataTransfer?.getData('text/plain') || draggingKey.value
-    draggingKey.value = null
-    dropActive.value = false
-
-    if (key) {
-        onRemove(key)
-    }
+function onRemove(task: CalendarTask) {
+    emit('remove', task.key)
 }
 
 function onKey(event: KeyboardEvent) {
@@ -277,27 +316,30 @@ function onKey(event: KeyboardEvent) {
         return
     }
 
-    if (dayActions.value?.rateOpen) {
-        dayActions.value.closeRate()
+    if (editorOpen.value) {
+        closeEditor()
+        return
+    }
+
+    if (viewOpen.value) {
+        closeView()
         return
     }
 
     closeDay()
 }
 
-watch(() => dayActions.value?.rateOpen, (open) => {
-    if (!open) {
-        return
-    }
-
-    void nextTick(() => document.getElementById('detail-rate')?.focus())
-})
-
 watch(selected, (date) => {
     if (date) {
         window.addEventListener('keydown', onKey)
     } else {
         window.removeEventListener('keydown', onKey)
+    }
+})
+
+watch(() => props.pending, (pending, wasPending) => {
+    if (wasPending && !pending && editorOpen.value && !props.error) {
+        closeEditor()
     }
 })
 
@@ -373,215 +415,289 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
   <Teleport to="body">
     <div
         v-if="selected"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-6 py-8"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 py-6"
         @click.self="closeDay"
     >
       <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="task-day-title"
-          class="flex max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-md border border-linear-border bg-linear-surface"
+          class="flex max-h-full w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-linear-border bg-linear-surface"
       >
-        <div class="flex items-start justify-between gap-4 border-b border-linear-border px-6 py-4">
-          <div class="space-y-1">
-            <h2 id="task-day-title" class="text-sm font-bold uppercase tracking-widest text-linear-text">{{ selectedLabel }}</h2>
-            <p class="text-xs font-bold uppercase tracking-wide text-linear-secondary">
-              Total time: <span class="tabular-nums text-linear-green">{{ dayMinutes > 0 ? formatMinutes(dayMinutes) : '—' }}</span>
-            </p>
-            <p v-if="$slots.detail" class="text-xs font-bold uppercase tracking-wide text-linear-secondary">
-              Total value: <span class="tabular-nums text-linear-green">{{ dayAmount || '—' }}</span>
-            </p>
-          </div>
-          <button
-              type="button"
-              class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-linear-border text-sm leading-none text-linear-secondary transition-colors hover:border-linear-green hover:text-linear-green"
-              aria-label="Close"
-              @click="closeDay"
-          >
-            ×
-          </button>
-        </div>
-
-        <div class="grid min-h-0 flex-1 md:grid-cols-[18rem_minmax(0,1fr)]">
-          <div class="flex max-h-64 min-h-0 flex-col border-b border-linear-border md:max-h-none md:border-b-0 md:border-r">
-            <div class="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
-              <p v-if="selectedTasks.length === 0" class="px-2 py-3 text-xs uppercase tracking-wide text-linear-secondary">No tasks on this day.</p>
+        <div class="relative overflow-hidden border-b border-linear-border bg-[#071018]">
+          <div
+              class="pointer-events-none absolute inset-0 opacity-40"
+              style="background:
+                radial-gradient(ellipse at 12% 20%, rgba(140,255,0,0.18), transparent 55%),
+                linear-gradient(160deg, rgba(140,255,0,0.08), transparent 45%),
+                repeating-linear-gradient(0deg, transparent, transparent 11px, rgba(140,255,0,0.05) 12px),
+                repeating-linear-gradient(90deg, transparent, transparent 11px, rgba(140,255,0,0.05) 12px);"
+          />
+          <div class="relative flex flex-wrap items-center justify-between gap-4 px-6 py-5">
+            <div class="space-y-1">
+              <h2 id="task-day-title" class="text-lg font-bold uppercase tracking-widest text-linear-text">Task management</h2>
+              <p class="text-xs text-linear-secondary">
+                {{ selectedLabel }} · Create and manage your tasks.
+              </p>
+            </div>
+            <div class="flex shrink-0 items-center gap-2">
               <button
-                  v-for="task in selectedTasks"
-                  :key="task.key"
+                  v-if="editable"
                   type="button"
-                  class="flex w-full flex-col gap-1 rounded-md border px-3 py-2 text-left"
-                  :class="[
-                      activeKey === task.key ? 'border-linear-green bg-linear-field' : 'border-transparent hover:border-linear-border hover:bg-linear-field',
-                      $slots.detail ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
-                  ]"
-                  :draggable="$slots.detail ? true : false"
-                  @click="activeKey = task.key"
-                  @dragstart="onDragStart(task.key, $event)"
-                  @dragend="onDragEnd"
-              >
-                <span class="flex items-baseline justify-between gap-3">
-                  <span class="truncate text-xs font-bold uppercase tracking-wide text-linear-text">{{ task.title }}</span>
-                  <span
-                      class="shrink-0 text-[10px] font-bold uppercase tracking-widest"
-                      :class="statusClass(task)"
-                  >
-                    {{ paymentLabel(task) }}
-                  </span>
-                </span>
-                <span class="text-[11px] uppercase tracking-wide text-linear-secondary">{{ task.minutes ? formatMinutes(task.minutes) : '—' }}</span>
-              </button>
-              <button
-                  v-if="$slots.detail && activeKey === 'new'"
-                  ref="draftRow"
-                  type="button"
-                  class="flex w-full cursor-pointer flex-col gap-1 rounded-md border border-linear-green bg-linear-field px-3 py-2 text-left"
-              >
-                <span
-                    class="truncate text-xs font-bold uppercase tracking-wide"
-                    :class="draftTitle ? 'text-linear-text' : 'text-linear-muted'"
-                >
-                  {{ draftTitle || '—' }}
-                </span>
-                <span class="text-[11px] uppercase tracking-wide text-linear-secondary">{{ draftLength }}</span>
-              </button>
-              <button
-                  v-if="$slots.detail"
-                  type="button"
-                  class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-linear-green px-3 py-3 text-[11px] font-bold uppercase tracking-widest text-linear-green hover:bg-linear-field"
-                  :class="activeKey === 'new' ? 'bg-linear-field' : ''"
-                  @click="activeKey = 'new'"
+                  class="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md bg-linear-green px-4 text-[11px] font-bold uppercase tracking-widest text-linear-base hover:brightness-90"
+                  @click="openCreate"
               >
                 <FontAwesomeIcon :icon="['fas', 'plus']" />
-                Add new task
+                Create new task
+              </button>
+              <button
+                  type="button"
+                  class="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-linear-border text-base leading-none text-linear-secondary transition-colors hover:border-linear-green hover:text-linear-green"
+                  aria-label="Close"
+                  @click="closeDay"
+              >
+                ×
               </button>
             </div>
-            <div v-if="$slots.detail" class="shrink-0 border-t border-linear-border p-3">
-              <div
-                  class="flex min-h-16 w-full flex-col items-center justify-center gap-1 rounded-md border border-dashed px-3 py-3 text-linear-red"
-                  :class="dropActive ? 'border-linear-red bg-linear-field' : 'border-linear-red/60'"
-                  @dragover="onDragOver"
-                  @dragenter.prevent="dropActive = true"
-                  @dragleave="onDragLeave"
-                  @drop="onDrop"
-              >
-                <span class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest">
-                  <FontAwesomeIcon :icon="['fas', 'trash-can']" />
-                  Delete task
-                </span>
-                <span class="text-[10px] uppercase tracking-wide">Drag and drop here to delete</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="min-h-0 overflow-y-auto p-6">
-            <slot name="detail" :task="activeTask" :adding="activeKey === 'new'" :date="selected" :remove="onRemove">
-              <div v-if="activeTask" class="space-y-5">
-                <fieldset class="rounded-md border border-linear-border px-3 pb-3">
-                  <legend class="px-1 text-[10px] font-bold uppercase tracking-widest text-linear-secondary">Title</legend>
-                  <input
-                      type="text"
-                      class="w-full cursor-default bg-transparent text-sm font-bold uppercase tracking-wide text-linear-text outline-none disabled:opacity-100"
-                      :value="activeTask.title"
-                      disabled
-                      readonly
-                      aria-label="Title"
-                  >
-                </fieldset>
-
-                <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-3">
-                  <fieldset class="min-w-0 rounded-md border border-linear-border px-3 pb-3">
-                    <legend class="px-1 text-[10px] font-bold uppercase tracking-widest text-linear-secondary">Time</legend>
-                    <input
-                        type="text"
-                        class="w-full cursor-default bg-transparent text-sm font-bold uppercase tracking-wide tabular-nums text-linear-green outline-none disabled:opacity-100"
-                        :value="activeTask.minutes ? formatMinutes(activeTask.minutes) : '—'"
-                        disabled
-                        readonly
-                        aria-label="Time"
-                    >
-                  </fieldset>
-                  <span class="self-center text-sm font-bold text-linear-muted" aria-hidden="true">|</span>
-                  <fieldset class="min-w-0 rounded-md border border-linear-border px-3 pb-3">
-                    <legend class="px-1 text-[10px] font-bold uppercase tracking-widest text-linear-secondary">Status</legend>
-                    <input
-                        type="text"
-                        class="w-full cursor-default bg-transparent text-sm font-bold uppercase tracking-widest outline-none disabled:opacity-100"
-                        :class="statusClass(activeTask)"
-                        :value="paymentLabel(activeTask)"
-                        disabled
-                        readonly
-                        aria-label="Status"
-                    >
-                  </fieldset>
-                </div>
-
-                <fieldset class="rounded-md border border-linear-border px-3 pb-3">
-                  <legend class="px-1 text-[10px] font-bold uppercase tracking-widest text-linear-secondary">Description</legend>
-                  <textarea
-                      class="w-full resize-none cursor-default bg-transparent text-sm leading-relaxed uppercase tracking-wide text-linear-secondary outline-none disabled:opacity-100"
-                      :value="activeTask.notes || '—'"
-                      rows="5"
-                      disabled
-                      readonly
-                      aria-label="Description"
-                  />
-                </fieldset>
-              </div>
-              <p v-else class="text-xs uppercase tracking-wide text-linear-secondary">No tasks on this day.</p>
-            </slot>
           </div>
         </div>
 
-        <div v-if="$slots.detail && dayActions" class="shrink-0 border-t border-linear-border px-6 py-4">
-          <BaseButton type="button" :disabled="dayActions.pending || !dayActions.canSave" @click="dayActions.submit()">
-            {{ dayActions.label }}
-          </BaseButton>
+        <div class="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+          <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div class="rounded-xl border border-linear-border bg-linear-field px-4 py-4">
+              <div class="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-linear-green/10 text-linear-green">
+                <FontAwesomeIcon :icon="['fas', 'clock']" />
+              </div>
+              <p class="text-[10px] font-bold uppercase tracking-widest text-linear-secondary">Total time</p>
+              <p class="mt-1 text-xl font-bold tabular-nums text-linear-text">{{ dayMinutes > 0 ? formatMinutes(dayMinutes) : '—' }}</p>
+            </div>
+            <div class="rounded-xl border border-linear-border bg-linear-field px-4 py-4">
+              <div class="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-linear-green/10 text-linear-green">
+                <FontAwesomeIcon :icon="['fas', 'bolt']" />
+              </div>
+              <p class="text-[10px] font-bold uppercase tracking-widest text-linear-secondary">Total value</p>
+              <p class="mt-1 text-xl font-bold tabular-nums text-linear-text">{{ dayAmount || '—' }}</p>
+            </div>
+            <div class="rounded-xl border border-linear-border bg-linear-field px-4 py-4">
+              <div class="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-linear-green/10 text-linear-green">
+                <FontAwesomeIcon :icon="['fas', 'list']" />
+              </div>
+              <p class="text-[10px] font-bold uppercase tracking-widest text-linear-secondary">Active tasks</p>
+              <p class="mt-1 text-xl font-bold tabular-nums text-linear-text">{{ activeCount }}</p>
+            </div>
+            <div class="rounded-xl border border-linear-border bg-linear-field px-4 py-4">
+              <div class="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-linear-green/10 text-linear-green">
+                <FontAwesomeIcon :icon="['fas', 'circle-check']" />
+              </div>
+              <p class="text-[10px] font-bold uppercase tracking-widest text-linear-secondary">Completed</p>
+              <p class="mt-1 text-xl font-bold tabular-nums text-linear-text">{{ completedCount }}</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="flex flex-wrap items-center gap-4 text-xs font-bold uppercase tracking-widest">
+              <button
+                  type="button"
+                  class="cursor-pointer border-b-2 pb-2 transition-colors"
+                  :class="filter === 'all' ? 'border-linear-green text-linear-green' : 'border-transparent text-linear-secondary hover:text-linear-text'"
+                  @click="filter = 'all'"
+              >
+                All tasks ({{ selectedTasks.length }})
+              </button>
+              <button
+                  type="button"
+                  class="cursor-pointer border-b-2 pb-2 transition-colors"
+                  :class="filter === 'active' ? 'border-linear-green text-linear-green' : 'border-transparent text-linear-secondary hover:text-linear-text'"
+                  @click="filter = 'active'"
+              >
+                Active ({{ activeCount }})
+              </button>
+              <button
+                  type="button"
+                  class="cursor-pointer border-b-2 pb-2 transition-colors"
+                  :class="filter === 'completed' ? 'border-linear-green text-linear-green' : 'border-transparent text-linear-secondary hover:text-linear-text'"
+                  @click="filter = 'completed'"
+              >
+                Completed ({{ completedCount }})
+              </button>
+            </div>
+
+            <label class="relative block w-full max-w-xs">
+              <span class="sr-only">Search tasks</span>
+              <FontAwesomeIcon
+                  :icon="['fas', 'search']"
+                  class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs text-linear-muted"
+              />
+              <input
+                  v-model="search"
+                  type="search"
+                  placeholder="Search tasks..."
+                  class="w-full rounded-md border border-linear-border bg-linear-field py-2 pr-3 pl-9 text-xs font-cyber-display normal-case text-linear-text outline-none focus:border-linear-border-hover"
+              >
+            </label>
+          </div>
+
+          <div class="overflow-hidden rounded-xl border border-linear-border">
+            <div class="overflow-x-auto">
+              <table class="min-w-full border-collapse text-left">
+                <thead class="bg-linear-field text-[10px] font-bold uppercase tracking-widest text-linear-secondary">
+                  <tr>
+                    <th class="px-4 py-3 font-bold">Title</th>
+                    <th class="px-4 py-3 font-bold">Notes</th>
+                    <th class="px-4 py-3 font-bold">Length</th>
+                    <th class="px-4 py-3 font-bold">Rate / hour</th>
+                    <th class="px-4 py-3 font-bold">Total value</th>
+                    <th class="px-4 py-3 font-bold">Status</th>
+                    <th v-if="editable" class="px-4 py-3 font-bold">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-if="pagedTasks.length === 0">
+                    <td :colspan="columnCount" class="px-4 py-10 text-center">
+                      <div class="space-y-4">
+                        <p class="text-xs uppercase tracking-wide text-linear-secondary">No tasks on this day.</p>
+                        <button
+                            v-if="editable"
+                            type="button"
+                            class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-linear-green px-4 py-3 text-[11px] font-bold uppercase tracking-widest text-linear-green hover:bg-linear-field"
+                            @click="openCreate"
+                        >
+                          <FontAwesomeIcon :icon="['fas', 'plus']" />
+                          Create new task
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr
+                      v-for="task in pagedTasks"
+                      :key="task.key"
+                      class="cursor-pointer border-t border-linear-border transition-colors hover:bg-linear-field/80"
+                      @click="openView(task)"
+                  >
+                    <td class="px-4 py-4">
+                      <div class="flex items-center gap-3">
+                        <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-linear-green/10 text-sm text-linear-green">
+                          <FontAwesomeIcon :icon="['fas', taskIcon(task)]" />
+                        </div>
+                        <p class="min-w-0 truncate text-sm font-bold text-linear-text">{{ task.title }}</p>
+                      </div>
+                    </td>
+                    <td class="max-w-[14rem] px-4 py-4">
+                      <p class="truncate text-xs text-linear-secondary">{{ notesPreview(task) }}</p>
+                    </td>
+                    <td class="px-4 py-4">
+                      <span class="inline-flex items-center gap-2 text-xs tabular-nums text-linear-text">
+                        <FontAwesomeIcon :icon="['fas', 'clock']" class="text-linear-muted" />
+                        {{ task.minutes ? formatMinutes(task.minutes) : '—' }}
+                      </span>
+                    </td>
+                    <td class="px-4 py-4">
+                      <span class="inline-flex items-center gap-2 text-xs tabular-nums text-linear-text">
+                        <FontAwesomeIcon :icon="['fas', 'bolt']" class="text-linear-muted" />
+                        {{ taskRate(task) }}
+                      </span>
+                    </td>
+                    <td class="px-4 py-4">
+                      <span class="inline-flex items-center gap-2 text-xs font-bold tabular-nums text-linear-text">
+                        <FontAwesomeIcon :icon="['fas', 'coins']" class="text-linear-muted" />
+                        {{ taskValue(task) }}
+                      </span>
+                    </td>
+                    <td class="px-4 py-4">
+                      <span class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wide" :class="statusTextClass(task)">
+                        <span class="h-2 w-2 rounded-full" :class="statusDotClass(task)" />
+                        {{ paymentLabel(task) }}
+                      </span>
+                    </td>
+                    <td v-if="editable" class="px-4 py-4" @click.stop>
+                      <div class="flex items-center gap-2">
+                        <button
+                            type="button"
+                            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-linear-border text-linear-secondary transition-colors hover:border-linear-green hover:text-linear-green"
+                            aria-label="Edit task"
+                            @click="openEdit(task)"
+                        >
+                          <FontAwesomeIcon :icon="['fas', 'pen']" />
+                        </button>
+                        <button
+                            type="button"
+                            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-linear-red/50 bg-linear-red/10 text-linear-red transition-colors hover:border-linear-red"
+                            aria-label="Delete task"
+                            @click="onRemove(task)"
+                        >
+                          <FontAwesomeIcon :icon="['fas', 'trash-can']" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div
+                v-if="filteredTasks.length > pageSize"
+                class="flex items-center justify-center gap-2 border-t border-linear-border px-4 py-3"
+            >
+              <button
+                  type="button"
+                  class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-linear-border text-linear-secondary transition-colors hover:border-linear-border-hover hover:text-linear-text disabled:pointer-events-none disabled:opacity-40"
+                  aria-label="Previous page"
+                  :disabled="page <= 1"
+                  @click="page = Math.max(1, page - 1)"
+              >
+                <FontAwesomeIcon :icon="['fas', 'chevron-left']" />
+              </button>
+              <button
+                  v-for="pageNumber in pageCount"
+                  :key="pageNumber"
+                  type="button"
+                  class="flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-md px-2 text-xs font-bold"
+                  :class="page === pageNumber ? 'bg-linear-green text-linear-base' : 'border border-linear-border text-linear-secondary hover:border-linear-border-hover'"
+                  @click="page = pageNumber"
+              >
+                {{ pageNumber }}
+              </button>
+              <button
+                  type="button"
+                  class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-linear-border text-linear-secondary transition-colors hover:border-linear-border-hover hover:text-linear-text disabled:pointer-events-none disabled:opacity-40"
+                  aria-label="Next page"
+                  :disabled="page >= pageCount"
+                  @click="page = Math.min(pageCount, page + 1)"
+              >
+                <FontAwesomeIcon :icon="['fas', 'chevron-right']" />
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
   </Teleport>
 
-  <Teleport to="body">
-    <div
-        v-if="dayActions?.rateOpen"
-        class="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 px-6 py-8"
-        @click.self="dayActions.closeRate()"
-    >
-      <form
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="task-rate-title"
-          class="w-full max-w-sm space-y-4 rounded-md border border-linear-border bg-linear-surface p-6"
-          @submit.prevent="dayActions.applyRate()"
-      >
-        <div class="flex items-start justify-between gap-4">
-          <h2 id="task-rate-title" class="text-sm font-bold uppercase tracking-widest text-linear-text">Rate per hour</h2>
-          <button
-              type="button"
-              class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-linear-border text-sm leading-none text-linear-secondary transition-colors hover:border-linear-green hover:text-linear-green"
-              aria-label="Close"
-              @click="dayActions.closeRate()"
-          >
-            ×
-          </button>
-        </div>
-        <label class="block space-y-2" for="detail-rate">
-          <span class="sr-only">Rate per hour</span>
-          <BaseInput
-              id="detail-rate"
-              :model-value="dayActions.rateDraft"
-              name="hourly_rate"
-              type="text"
-              required
-              placeholder="150.00"
-              autocomplete="off"
-              @update:model-value="dayActions.setRateDraft"
-          />
-        </label>
-        <p v-if="dayActions.rateError" class="text-xs uppercase tracking-wide text-linear-red" role="alert">{{ dayActions.rateError }}</p>
-        <BaseButton type="submit" :disabled="dayActions.rateDraft.trim() === ''">Set rate</BaseButton>
-      </form>
-    </div>
-  </Teleport>
+  <ViewTaskModal
+      :open="viewOpen"
+      :task="viewingTask"
+      :editable="editable"
+      :client-name="clientName"
+      :date-label="selectedLabel"
+      @close="closeView"
+      @edit="openEdit"
+  />
+
+  <CreateTaskModal
+      v-if="editable"
+      :open="editorOpen"
+      :task="editingTask"
+      :pending="pending"
+      :error="error"
+      :default-rate="defaultRate"
+      :default-currency="defaultCurrency"
+      :client-name="clientName"
+      :client-email="clientEmail"
+      :date-label="selectedLabel"
+      :day-minutes="dayMinutes"
+      :day-amount="dayAmount"
+      :day-task-count="selectedTasks.length"
+      @close="closeEditor"
+      @save="onSave"
+  />
 </template>

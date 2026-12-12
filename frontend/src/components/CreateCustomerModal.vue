@@ -209,19 +209,33 @@ function submit() {
           </button>
         </div>
 
-        <ol class="grid grid-cols-3 gap-2">
-          <li
-              v-for="item in steps"
-              :key="item.id"
-              class="rounded-md border px-2 py-2 text-center text-[10px] font-bold uppercase tracking-widest"
-              :class="step === item.id
-                ? 'border-linear-green bg-linear-field text-linear-green'
-                : step > item.id
-                  ? 'border-linear-border text-linear-text'
-                  : 'border-linear-border text-linear-muted'"
-          >
-            {{ item.id }}. {{ item.label }}
-          </li>
+        <ol
+            class="flex w-full items-center gap-3 overflow-x-auto rounded-xl border border-linear-border bg-linear-field px-4 py-3"
+            aria-label="Create client progress"
+        >
+          <template v-for="(item, index) in steps" :key="item.id">
+            <li
+                class="flex shrink-0 items-center gap-2 text-sm"
+                :class="step >= item.id ? 'text-linear-green' : 'text-linear-muted'"
+                :aria-current="step === item.id ? 'step' : undefined"
+            >
+              <span
+                  class="flex h-6 w-6 items-center justify-center rounded-full border text-[11px] font-bold"
+                  :class="step >= item.id ? 'border-linear-green' : 'border-linear-muted'"
+              >
+                {{ item.id }}
+              </span>
+              <span class="whitespace-nowrap font-medium">{{ item.label }}</span>
+            </li>
+            <li
+                v-if="index < steps.length - 1"
+                aria-hidden="true"
+                class="shrink-0 text-sm font-semibold tracking-widest"
+                :class="step > item.id ? 'text-linear-green' : 'text-linear-muted'"
+            >
+              »
+            </li>
+          </template>
         </ol>
 
         <div v-if="step === 1" class="space-y-3">
