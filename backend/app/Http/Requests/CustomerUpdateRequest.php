@@ -28,6 +28,12 @@ class CustomerUpdateRequest extends FormRequest
                 'email' => null,
             ]);
         }
+
+        if ($this->input('phone') === '') {
+            $this->merge([
+                'phone' => null,
+            ]);
+        }
     }
 
     /**
@@ -38,6 +44,7 @@ class CustomerUpdateRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['nullable', 'string', 'email', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:64'],
             'hourly_rate' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:999999.99'],
             'currency' => Currencies::rule(),
         ];
