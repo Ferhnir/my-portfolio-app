@@ -15,6 +15,10 @@ class CompletedTaskRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        if ($this->input('description') === '') {
+            $this->merge(['description' => null]);
+        }
+
         if ($this->input('notes') === '') {
             $this->merge(['notes' => null]);
         }
@@ -39,7 +43,8 @@ class CompletedTaskRequest extends FormRequest
     {
         return [
             'title' => ['required', 'string', 'max:255'],
-            'notes' => ['nullable', 'string', 'max:5000'],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'notes' => ['nullable', 'string', 'max:1000'],
             'minutes' => ['required', 'integer', 'between:30,720', 'multiple_of:30'],
             'hourly_rate' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:999999.99'],
             'currency' => Currencies::rule(),

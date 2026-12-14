@@ -15,6 +15,7 @@ class CompletedTaskResource extends JsonResource
         return [
             'id' => $this->id,
             'title' => $this->title,
+            'description' => $this->description,
             'notes' => $this->notes,
             'minutes' => $this->minutes,
             'hourly_rate' => $this->hourly_rate,

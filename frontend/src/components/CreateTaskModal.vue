@@ -22,10 +22,11 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     close: []
-    save: [payload: { title: string, notes: string, minutes: number, hourlyRate: string, currency: string }]
+    save: [payload: { title: string, description: string, notes: string, minutes: number, hourlyRate: string, currency: string }]
 }>()
 
 const title = ref('')
+const description = ref('')
 const notes = ref('')
 const minutes = ref('')
 const rate = ref('')
@@ -42,6 +43,7 @@ function text(value: string | null | undefined) {
 
 function fill() {
     title.value = props.task?.title ?? ''
+    description.value = props.task?.description ?? ''
     notes.value = props.task?.notes ?? ''
     minutes.value = props.task?.minutes ? String(props.task.minutes) : ''
     rate.value = text(props.task?.hourlyRate ?? props.defaultRate)
@@ -119,6 +121,7 @@ function submit() {
 
     emit('save', {
         title: title.value,
+        description: description.value,
         notes: notes.value,
         minutes: Number(minutes.value),
         hourlyRate: rate.value.trim(),
@@ -293,14 +296,25 @@ const clientRateLabel = computed(() => {
               />
             </label>
 
+            <label class="block space-y-2" for="create-task-description">
+              <span class="block text-[11px] font-bold uppercase tracking-widest text-linear-secondary">Description</span>
+              <BaseInput
+                  id="create-task-description"
+                  v-model="description"
+                  name="description"
+                  multiline
+                  placeholder="Add detailed description or requirements..."
+              />
+            </label>
+
             <label class="block space-y-2" for="create-task-notes">
               <span class="block text-[11px] font-bold uppercase tracking-widest text-linear-secondary">Notes</span>
               <BaseInput
                   id="create-task-notes"
                   v-model="notes"
                   name="notes"
-                  multiline
-                  placeholder="Add detailed description, requirements or notes..."
+                  plain
+                  placeholder="Short note for the list..."
               />
             </label>
 

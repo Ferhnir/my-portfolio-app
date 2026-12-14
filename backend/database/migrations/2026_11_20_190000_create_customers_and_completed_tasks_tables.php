@@ -26,6 +26,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('customer_id')->constrained()->cascadeOnDelete();
             $table->text('title');
+            $table->text('description')->nullable();
             $table->text('notes')->nullable();
             $table->unsignedSmallInteger('minutes')->nullable();
             $table->decimal('hourly_rate', 10, 2)->nullable();

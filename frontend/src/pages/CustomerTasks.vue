@@ -23,6 +23,7 @@ const requesting = ref(false)
 const calendarTasks = computed<CalendarTask[]>(() => (customer.value?.tasks || []).map((task, index) => ({
     key: `${index}-${task.completed_on || 'none'}`,
     title: task.title,
+    description: task.description,
     notes: task.notes,
     minutes: task.minutes,
     status: task.status,
