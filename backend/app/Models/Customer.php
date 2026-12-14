@@ -16,6 +16,7 @@ class Customer extends Authenticatable
         'name',
         'email',
         'email_hash',
+        'phone',
         'hourly_rate',
         'currency',
     ];
@@ -28,6 +29,7 @@ class Customer extends Authenticatable
         return [
             'name' => 'encrypted',
             'email' => 'encrypted',
+            'phone' => 'encrypted',
             'hourly_rate' => 'decimal:2',
             'access_token' => 'encrypted',
         ];

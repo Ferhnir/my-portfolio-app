@@ -45,7 +45,7 @@
             v-else-if="field.type === 'select'"
             :id="fieldId(field.key)"
             v-model="textValues[field.key]"
-            class="w-full rounded-md border border-linear-border bg-linear-field px-3 py-2 text-xs uppercase tracking-wide text-linear-text outline-none focus:border-linear-border-hover"
+            class="w-full cursor-pointer rounded-md border border-linear-border bg-linear-field py-2 pl-3 pr-9 text-xs uppercase tracking-wide text-linear-text outline-none focus:border-linear-border-hover"
             :name="field.key"
             :required="field.required"
         >
