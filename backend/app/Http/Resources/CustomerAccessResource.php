@@ -19,6 +19,7 @@ class CustomerAccessResource extends JsonResource
             'balances' => $this->openBalances(),
             'tasks' => $this->completedTasks->map(fn (CompletedTask $task) => [
                 'title' => $task->title,
+                'description' => $task->description,
                 'notes' => $task->notes,
                 'minutes' => $task->minutes,
                 'status' => $task->paymentStatus(),

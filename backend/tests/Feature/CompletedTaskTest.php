@@ -47,7 +47,8 @@ class CompletedTaskTest extends TestCase
         $this->actingAs($user, 'sanctum')
             ->postJson("/api/customers/{$customerId}/completed-tasks", [
                 'title' => 'Shipped the catalog',
-                'notes' => 'Live for the buyer.',
+                'description' => 'Live for the buyer.',
+                'notes' => 'Portal-ready.',
                 'minutes' => 90,
                 'hourly_rate' => 150,
                 'currency' => 'EUR',
@@ -70,7 +71,8 @@ class CompletedTaskTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.name', 'Northwind')
             ->assertJsonPath('data.tasks.0.title', 'Shipped the catalog')
-            ->assertJsonPath('data.tasks.0.notes', 'Live for the buyer.')
+            ->assertJsonPath('data.tasks.0.description', 'Live for the buyer.')
+            ->assertJsonPath('data.tasks.0.notes', 'Portal-ready.')
             ->assertJsonPath('data.tasks.0.minutes', 90)
             ->assertJsonPath('data.tasks.0.completed_on', '2026-11-01')
             ->assertJsonPath('data.tasks.0.status', 'unpaid')
@@ -102,6 +104,7 @@ class CompletedTaskTest extends TestCase
         $this->actingAs($user, 'sanctum')
             ->postJson('/api/customers/'.$second->json('data.id').'/completed-tasks', [
                 'title' => 'Private work',
+                'description' => null,
                 'notes' => null,
                 'minutes' => 60,
                 'hourly_rate' => 120,
@@ -249,6 +252,7 @@ class CompletedTaskTest extends TestCase
         $taskId = $this->actingAs($user, 'sanctum')
             ->postJson("/api/customers/{$first}/completed-tasks", [
                 'title' => 'Shipped the catalog',
+                'description' => null,
                 'notes' => null,
                 'minutes' => 60,
                 'hourly_rate' => 120,
@@ -260,6 +264,7 @@ class CompletedTaskTest extends TestCase
         $this->actingAs($user, 'sanctum')
             ->patchJson("/api/customers/{$second}/completed-tasks/{$taskId}", [
                 'title' => 'Taken',
+                'description' => null,
                 'notes' => null,
                 'minutes' => 60,
                 'hourly_rate' => 120,
@@ -297,6 +302,7 @@ class CompletedTaskTest extends TestCase
         return $this->actingAs($user, 'sanctum')
             ->postJson("/api/customers/{$customerId}/completed-tasks", [
                 'title' => 'Work',
+                'description' => null,
                 'notes' => null,
                 'minutes' => 60,
                 'hourly_rate' => $rate,

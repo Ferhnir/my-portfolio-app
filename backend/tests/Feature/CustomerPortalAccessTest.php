@@ -53,7 +53,8 @@ class CustomerPortalAccessTest extends TestCase
         $this->actingAs($user, 'sanctum')
             ->postJson("/api/customers/{$customerId}/completed-tasks", [
                 'title' => 'Shipped the catalog',
-                'notes' => 'Live for the buyer.',
+                'description' => 'Live for the buyer.',
+                'notes' => 'Portal-ready.',
                 'minutes' => 90,
                 'hourly_rate' => 150,
                 'currency' => 'EUR',

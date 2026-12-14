@@ -86,6 +86,7 @@ const requestingLink = ref(false)
 const sharedCalendarTasks = computed<CalendarTask[]>(() => (sharedCustomer.value?.tasks || []).map((task, index) => ({
     key: `shared-${index}-${task.completed_on || 'none'}`,
     title: task.title,
+    description: task.description,
     notes: task.notes,
     minutes: task.minutes,
     status: task.status,
@@ -213,6 +214,7 @@ const calendarTasks = computed<CalendarTask[]>(() => {
     return customer.tasks.map((task) => ({
         key: `${customer.id}-${task.id}`,
         title: task.title,
+        description: task.description,
         notes: task.notes,
         id: task.id,
         minutes: task.minutes,
@@ -447,7 +449,7 @@ async function onRemoveAddress(customer: Customer, addressId: number) {
     }
 }
 
-async function onSaveTask(customer: Customer, task: CalendarTask | null, date: string, payload: { title: string, notes: string, minutes: number, hourlyRate: string, currency: string }) {
+async function onSaveTask(customer: Customer, task: CalendarTask | null, date: string, payload: { title: string, description: string, notes: string, minutes: number, hourlyRate: string, currency: string }) {
     taskError.value = ''
 
     try {

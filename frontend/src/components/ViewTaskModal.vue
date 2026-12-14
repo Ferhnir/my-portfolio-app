@@ -138,6 +138,15 @@ function edit() {
           </div>
 
           <div class="space-y-2">
+            <p class="text-[10px] font-bold uppercase tracking-widest text-linear-secondary">Description</p>
+            <div class="rounded-xl border border-linear-border bg-linear-field px-4 py-3">
+              <p class="whitespace-pre-wrap text-sm leading-relaxed text-linear-text">
+                {{ task.description?.trim() || 'No description for this task.' }}
+              </p>
+            </div>
+          </div>
+
+          <div class="space-y-2">
             <p class="text-[10px] font-bold uppercase tracking-widest text-linear-secondary">Notes</p>
             <div class="rounded-xl border border-linear-border bg-linear-field px-4 py-3">
               <p class="whitespace-pre-wrap text-sm leading-relaxed text-linear-text">

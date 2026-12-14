@@ -3,6 +3,7 @@ export type PaymentStatus = 'paid' | 'partial' | 'unpaid'
 export interface CompletedTask {
     id: number
     title: string
+    description: string | null
     notes: string | null
     minutes: number | null
     hourly_rate: string | null
@@ -136,6 +137,7 @@ export interface CalendarTask {
     key: string
     id?: number
     title: string
+    description: string | null
     notes: string | null
     minutes: number | null
     completedOn: string | null
@@ -156,6 +158,7 @@ export interface SharedCustomer {
     balances: PortalBalance[]
     tasks: Array<{
         title: string
+        description: string | null
         notes: string | null
         minutes: number | null
         status: PaymentStatus | null

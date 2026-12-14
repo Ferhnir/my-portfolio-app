@@ -230,7 +230,7 @@ class CustomerService
     }
 
     /**
-     * @param  array{title: string, notes: string|null, minutes: int, completed_on: string|null}  $attributes
+     * @param  array{title: string, description: string|null, notes: string|null, minutes: int, completed_on: string|null}  $attributes
      */
     public function addTask(Customer $customer, array $attributes): CompletedTask
     {
@@ -238,7 +238,7 @@ class CustomerService
     }
 
     /**
-     * @param  array{title: string, notes: string|null, minutes: int, completed_on: string|null}  $attributes
+     * @param  array{title: string, description: string|null, notes: string|null, minutes: int, completed_on: string|null}  $attributes
      */
     public function updateTask(CompletedTask $task, array $attributes): CompletedTask
     {
