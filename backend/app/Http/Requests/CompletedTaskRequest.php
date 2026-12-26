@@ -48,6 +48,7 @@ class CompletedTaskRequest extends FormRequest
             'minutes' => ['required', 'integer', 'between:30,720', 'multiple_of:30'],
             'hourly_rate' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:999999.99'],
             'currency' => Currencies::rule(),
+            'is_complete' => ['sometimes', 'boolean'],
             'completed_on' => ['nullable', 'date'],
         ];
     }

@@ -20,8 +20,8 @@ class CustomerAccessResource extends JsonResource
             'tasks' => $this->completedTasks->map(fn (CompletedTask $task) => [
                 'title' => $task->title,
                 'description' => $task->description,
-                'notes' => $task->notes,
                 'minutes' => $task->minutes,
+                'is_complete' => $task->is_complete,
                 'status' => $task->paymentStatus(),
                 'completed_on' => $task->completed_on?->toDateString(),
             ])->values(),

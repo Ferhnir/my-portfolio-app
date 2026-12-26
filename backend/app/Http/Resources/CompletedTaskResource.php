@@ -20,6 +20,7 @@ class CompletedTaskResource extends JsonResource
             'minutes' => $this->minutes,
             'hourly_rate' => $this->hourly_rate,
             'currency' => $this->currency,
+            'is_complete' => $this->is_complete,
             'value' => $this->value(),
             'paid' => $this->paidAmount(),
             'status' => $this->paymentStatus(),

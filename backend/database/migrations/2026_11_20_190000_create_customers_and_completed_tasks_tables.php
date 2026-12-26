@@ -31,6 +31,7 @@ return new class extends Migration
             $table->unsignedSmallInteger('minutes')->nullable();
             $table->decimal('hourly_rate', 10, 2)->nullable();
             $table->char('currency', 3)->nullable();
+            $table->boolean('is_complete')->default(false);
             $table->date('completed_on')->nullable();
             $table->timestamps();
         });

@@ -16,6 +16,7 @@ class CompletedTask extends Model
         'minutes',
         'hourly_rate',
         'currency',
+        'is_complete',
         'completed_on',
     ];
 
@@ -30,6 +31,7 @@ class CompletedTask extends Model
             'notes' => 'encrypted',
             'minutes' => 'integer',
             'hourly_rate' => 'decimal:2',
+            'is_complete' => 'boolean',
             'completed_on' => 'date',
         ];
     }
