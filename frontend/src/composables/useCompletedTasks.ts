@@ -183,7 +183,7 @@ export function useCompletedTasks() {
         }
     }
 
-    async function addTask(customer: Customer, task: { title: string, notes: string, minutes: number, hourlyRate: string, currency: string, completedOn: string }) {
+    async function addTask(customer: Customer, task: { title: string, description: string, notes: string, minutes: number, hourlyRate: string, currency: string, completedOn: string }) {
         saving.value = true
 
         try {
@@ -192,6 +192,7 @@ export function useCompletedTasks() {
                 toast: false,
                 body: {
                     title: task.title,
+                    description: task.description || null,
                     notes: task.notes || null,
                     minutes: task.minutes,
                     hourly_rate: task.hourlyRate,
@@ -205,7 +206,7 @@ export function useCompletedTasks() {
         }
     }
 
-    async function updateTask(customer: Customer, taskId: number, task: { title: string, notes: string, minutes: number, hourlyRate: string, currency: string, completedOn: string }) {
+    async function updateTask(customer: Customer, taskId: number, task: { title: string, description: string, notes: string, minutes: number, hourlyRate: string, currency: string, completedOn: string }) {
         saving.value = true
 
         try {
@@ -214,6 +215,7 @@ export function useCompletedTasks() {
                 toast: false,
                 body: {
                     title: task.title,
+                    description: task.description || null,
                     notes: task.notes || null,
                     minutes: task.minutes,
                     hourly_rate: task.hourlyRate,

@@ -11,10 +11,12 @@ class CompletedTask extends Model
     protected $fillable = [
         'customer_id',
         'title',
+        'description',
         'notes',
         'minutes',
         'hourly_rate',
         'currency',
+        'is_complete',
         'completed_on',
     ];
 
@@ -25,9 +27,11 @@ class CompletedTask extends Model
     {
         return [
             'title' => 'encrypted',
+            'description' => 'encrypted',
             'notes' => 'encrypted',
             'minutes' => 'integer',
             'hourly_rate' => 'decimal:2',
+            'is_complete' => 'boolean',
             'completed_on' => 'date',
         ];
     }

@@ -20,6 +20,7 @@ const emit = defineEmits<{
     remove: [key: string]
     save: [payload: {
         title: string
+        description: string
         notes: string
         minutes: number
         hourlyRate: string
@@ -128,7 +129,7 @@ const filteredTasks = computed(() => {
             return true
         }
 
-        return `${task.title} ${task.notes || ''}`.toLowerCase().includes(query)
+        return `${task.title} ${task.description || ''} ${task.notes || ''}`.toLowerCase().includes(query)
     })
 })
 
@@ -299,7 +300,7 @@ function notesPreview(task: CalendarTask) {
     return notes
 }
 
-function onSave(payload: { title: string, notes: string, minutes: number, hourlyRate: string, currency: string }) {
+function onSave(payload: { title: string, description: string, notes: string, minutes: number, hourlyRate: string, currency: string }) {
     if (!selected.value) {
         return
     }
