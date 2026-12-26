@@ -8,6 +8,7 @@ export interface CompletedTask {
     minutes: number | null
     hourly_rate: string | null
     currency: string | null
+    is_complete: boolean
     value: string | null
     paid: string
     status: PaymentStatus | null
@@ -143,6 +144,7 @@ export interface CalendarTask {
     completedOn: string | null
     hourlyRate?: string | null
     currency?: string | null
+    isComplete?: boolean
     value?: string | null
     status?: PaymentStatus | null
     label?: string
@@ -159,8 +161,8 @@ export interface SharedCustomer {
     tasks: Array<{
         title: string
         description: string | null
-        notes: string | null
         minutes: number | null
+        is_complete: boolean
         status: PaymentStatus | null
         completed_on: string | null
     }>

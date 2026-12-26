@@ -87,8 +87,9 @@ const sharedCalendarTasks = computed<CalendarTask[]>(() => (sharedCustomer.value
     key: `shared-${index}-${task.completed_on || 'none'}`,
     title: task.title,
     description: task.description,
-    notes: task.notes,
+    notes: null,
     minutes: task.minutes,
+    isComplete: Boolean(task.is_complete),
     status: task.status,
     completedOn: task.completed_on,
 })))
@@ -220,6 +221,7 @@ const calendarTasks = computed<CalendarTask[]>(() => {
         minutes: task.minutes,
         hourlyRate: task.hourly_rate,
         currency: task.currency,
+        isComplete: Boolean(task.is_complete),
         value: task.value,
         status: task.status,
         completedOn: task.completed_on,
@@ -449,7 +451,7 @@ async function onRemoveAddress(customer: Customer, addressId: number) {
     }
 }
 
-async function onSaveTask(customer: Customer, task: CalendarTask | null, date: string, payload: { title: string, description: string, notes: string, minutes: number, hourlyRate: string, currency: string }) {
+async function onSaveTask(customer: Customer, task: CalendarTask | null, date: string, payload: { title: string, description: string, notes: string, minutes: number, hourlyRate: string, currency: string, isComplete?: boolean }) {
     taskError.value = ''
 
     try {
@@ -676,20 +678,32 @@ async function onConfirm() {
 
       <div class="min-w-0 flex-1 space-y-6">
         <p v-if="notice" class="break-all text-xs text-linear-green" role="status">{{ notice }}</p>
-        <p v-if="!selectedCustomer" class="text-xs uppercase tracking-wide text-linear-secondary">Load a customer to see their tasks.</p>
-        <TaskCalendar
-            :key="selectedId ?? 'none'"
-            :tasks="calendarTasks"
-            editable
-            :pending="saving"
-            :error="taskError || (!selectedCustomer ? 'Select a client before saving a task.' : (!selectedCustomer.currency ? 'Set the client currency before adding tasks.' : ''))"
-            :default-rate="selectedCustomer?.hourly_rate"
-            :default-currency="selectedCustomer?.currency"
-            :client-name="selectedCustomer?.name"
-            :client-email="selectedCustomer?.email"
-            @remove="removeFromCalendar"
-            @save="(payload, date, task) => selectedCustomer && onSaveTask(selectedCustomer, task, date, payload)"
-        />
+        <div class="relative">
+          <div :class="!selectedCustomer ? 'pointer-events-none select-none blur-[2px]' : ''">
+            <TaskCalendar
+                :key="selectedId ?? 'none'"
+                :tasks="calendarTasks"
+                editable
+                :pending="saving"
+                :error="taskError || (!selectedCustomer ? 'Select a client before saving a task.' : (!selectedCustomer.currency ? 'Set the client currency before adding tasks.' : ''))"
+                :default-rate="selectedCustomer?.hourly_rate"
+                :default-currency="selectedCustomer?.currency"
+                :client-name="selectedCustomer?.name"
+                :client-email="selectedCustomer?.email"
+                @remove="removeFromCalendar"
+                @save="(payload, date, task) => selectedCustomer && onSaveTask(selectedCustomer, task, date, payload)"
+            />
+          </div>
+          <div
+              v-if="!selectedCustomer"
+              class="absolute inset-0 z-10 flex items-center justify-center rounded-md bg-linear-base/15 px-6"
+              role="status"
+          >
+            <p class="rounded-xl border border-linear-green bg-linear-surface/90 px-5 py-3 text-center text-xs font-bold uppercase tracking-widest text-linear-text shadow-[0_0_24px_rgba(0,0,0,0.35)]">
+              Select a client to see tasks
+            </p>
+          </div>
+        </div>
 
         <article v-if="selectedCustomer" class="relative max-w-3xl space-y-4 rounded-md border border-linear-border bg-linear-surface p-6">
           <button

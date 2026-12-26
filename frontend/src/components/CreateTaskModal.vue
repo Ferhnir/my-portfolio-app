@@ -22,7 +22,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     close: []
-    save: [payload: { title: string, description: string, notes: string, minutes: number, hourlyRate: string, currency: string }]
+    save: [payload: { title: string, description: string, notes: string, minutes: number, hourlyRate: string, currency: string, isComplete: boolean }]
 }>()
 
 const title = ref('')
@@ -30,6 +30,7 @@ const description = ref('')
 const notes = ref('')
 const minutes = ref('')
 const rate = ref('')
+const isComplete = ref(false)
 const rateOpen = ref(false)
 const rateDraft = ref('')
 const rateError = ref('')
@@ -47,6 +48,7 @@ function fill() {
     notes.value = props.task?.notes ?? ''
     minutes.value = props.task?.minutes ? String(props.task.minutes) : ''
     rate.value = text(props.task?.hourlyRate ?? props.defaultRate)
+    isComplete.value = Boolean(props.task?.isComplete)
     rateOpen.value = false
     rateError.value = ''
 }
@@ -126,6 +128,7 @@ function submit() {
         minutes: Number(minutes.value),
         hourlyRate: rate.value.trim(),
         currency: currency.value,
+        isComplete: isComplete.value,
     })
 }
 
@@ -314,9 +317,20 @@ const clientRateLabel = computed(() => {
                   v-model="notes"
                   name="notes"
                   plain
-                  placeholder="Short note for the list..."
+                  placeholder="Private note for yourself..."
               />
             </label>
+
+            <div class="flex items-center justify-between gap-4 rounded-xl border border-linear-border bg-linear-field px-4 py-3">
+              <div class="space-y-1">
+                <p class="text-[11px] font-bold uppercase tracking-widest text-linear-secondary">Mark as complete</p>
+                <p class="text-xs text-linear-muted">{{ isComplete ? 'Completed' : 'Active' }}</p>
+              </div>
+              <label class="relative inline-flex cursor-pointer items-center">
+                <input v-model="isComplete" type="checkbox" class="peer sr-only">
+                <span class="h-5 w-9 rounded-full border border-linear-border bg-linear-surface transition-colors peer-checked:border-linear-green peer-checked:bg-linear-green/30 after:absolute after:top-0.5 after:left-0.5 after:h-4 after:w-4 after:rounded-full after:bg-linear-secondary after:transition-transform peer-checked:after:translate-x-4 peer-checked:after:bg-linear-green" />
+              </label>
+            </div>
 
             <div class="grid gap-4 sm:grid-cols-2">
               <label class="block space-y-2" for="create-task-minutes">

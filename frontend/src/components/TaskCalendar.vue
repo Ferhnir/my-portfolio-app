@@ -25,6 +25,7 @@ const emit = defineEmits<{
         minutes: number
         hourlyRate: string
         currency: string
+        isComplete?: boolean
     }, date: string, task: CalendarTask | null]
 }>()
 
@@ -41,7 +42,7 @@ const search = ref('')
 const page = ref(1)
 const pageSize = 5
 const viewOpen = computed(() => viewingTask.value !== null)
-const columnCount = computed(() => (props.editable ? 7 : 6))
+const columnCount = computed(() => (props.editable ? 6 : 5))
 
 const monthLabel = computed(() => new Date(year.value, month.value, 1).toLocaleString('en-US', {
     month: 'long',
@@ -97,9 +98,9 @@ const dayMinutes = computed(() => selectedTasks.value.reduce((total, task) => to
 
 const dayAmount = computed(() => moneyFor(selectedTasks.value))
 
-const activeCount = computed(() => selectedTasks.value.filter((task) => task.status !== 'paid').length)
+const activeCount = computed(() => selectedTasks.value.filter((task) => !task.isComplete).length)
 
-const completedCount = computed(() => selectedTasks.value.filter((task) => task.status === 'paid').length)
+const completedCount = computed(() => selectedTasks.value.filter((task) => Boolean(task.isComplete)).length)
 
 const selectedLabel = computed(() => {
     if (!selected.value) {
@@ -117,11 +118,11 @@ const filteredTasks = computed(() => {
     const query = search.value.trim().toLowerCase()
 
     return selectedTasks.value.filter((task) => {
-        if (filter.value === 'active' && task.status === 'paid') {
+        if (filter.value === 'active' && task.isComplete) {
             return false
         }
 
-        if (filter.value === 'completed' && task.status !== 'paid') {
+        if (filter.value === 'completed' && !task.isComplete) {
             return false
         }
 
@@ -142,6 +143,14 @@ const pagedTasks = computed(() => {
 
 watch([filter, search, selected], () => {
     page.value = 1
+})
+
+watch(selectedTasks, (tasks) => {
+    if (!viewingTask.value) {
+        return
+    }
+
+    viewingTask.value = tasks.find((task) => task.key === viewingTask.value?.key) ?? null
 })
 
 watch(pageCount, (count) => {
@@ -196,24 +205,16 @@ function shiftMonth(offset: number) {
     month.value = next.getMonth()
 }
 
-function paymentLabel(task: CalendarTask) {
-    if (task.status === 'paid') {
-        return 'Completed'
-    }
-
-    if (task.status === 'partial') {
-        return 'Active'
-    }
-
-    return 'Active'
+function workLabel(task: CalendarTask) {
+    return task.isComplete ? 'Completed' : 'Active'
 }
 
 function statusDotClass(task: CalendarTask) {
-    return task.status === 'paid' ? 'bg-linear-muted' : 'bg-linear-green'
+    return task.isComplete ? 'bg-linear-muted' : 'bg-linear-green'
 }
 
 function statusTextClass(task: CalendarTask) {
-    return task.status === 'paid' ? 'text-linear-secondary' : 'text-linear-text'
+    return task.isComplete ? 'text-linear-secondary' : 'text-linear-text'
 }
 
 function taskIcon(task: CalendarTask) {
@@ -290,17 +291,7 @@ function closeEditor() {
     editingTask.value = null
 }
 
-function notesPreview(task: CalendarTask) {
-    const notes = task.notes?.trim()
-
-    if (!notes) {
-        return '—'
-    }
-
-    return notes
-}
-
-function onSave(payload: { title: string, description: string, notes: string, minutes: number, hourlyRate: string, currency: string }) {
+function onSave(payload: { title: string, description: string, notes: string, minutes: number, hourlyRate: string, currency: string, isComplete?: boolean }) {
     if (!selected.value) {
         return
     }
@@ -308,8 +299,32 @@ function onSave(payload: { title: string, description: string, notes: string, mi
     emit('save', payload, selected.value, editingTask.value)
 }
 
+function toggleComplete(task: CalendarTask) {
+    if (!selected.value || !props.editable || !task.id) {
+        return
+    }
+
+    emit('save', {
+        title: task.title,
+        description: task.description || '',
+        notes: task.notes || '',
+        minutes: task.minutes || 0,
+        hourlyRate: text(task.hourlyRate),
+        currency: text(task.currency),
+        isComplete: !task.isComplete,
+    }, selected.value, task)
+}
+
+function text(value: string | null | undefined) {
+    return value ?? ''
+}
+
 function onRemove(task: CalendarTask) {
     emit('remove', task.key)
+}
+
+function onViewToggleComplete(task: CalendarTask) {
+    toggleComplete(task)
 }
 
 function onKey(event: KeyboardEvent) {
@@ -544,7 +559,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
                 <thead class="bg-linear-field text-[10px] font-bold uppercase tracking-widest text-linear-secondary">
                   <tr>
                     <th class="px-4 py-3 font-bold">Title</th>
-                    <th class="px-4 py-3 font-bold">Notes</th>
                     <th class="px-4 py-3 font-bold">Length</th>
                     <th class="px-4 py-3 font-bold">Rate / hour</th>
                     <th class="px-4 py-3 font-bold">Total value</th>
@@ -558,7 +572,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
                       <div class="space-y-4">
                         <p class="text-xs uppercase tracking-wide text-linear-secondary">No tasks on this day.</p>
                         <button
-                            v-if="editable"
+                            v-if="editable && filter !== 'completed'"
                             type="button"
                             class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-linear-green px-4 py-3 text-[11px] font-bold uppercase tracking-widest text-linear-green hover:bg-linear-field"
                             @click="openCreate"
@@ -583,9 +597,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
                         <p class="min-w-0 truncate text-sm font-bold text-linear-text">{{ task.title }}</p>
                       </div>
                     </td>
-                    <td class="max-w-[14rem] px-4 py-4">
-                      <p class="truncate text-xs text-linear-secondary">{{ notesPreview(task) }}</p>
-                    </td>
                     <td class="px-4 py-4">
                       <span class="inline-flex items-center gap-2 text-xs tabular-nums text-linear-text">
                         <FontAwesomeIcon :icon="['fas', 'clock']" class="text-linear-muted" />
@@ -604,11 +615,27 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
                         {{ taskValue(task) }}
                       </span>
                     </td>
-                    <td class="px-4 py-4">
-                      <span class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wide" :class="statusTextClass(task)">
-                        <span class="h-2 w-2 rounded-full" :class="statusDotClass(task)" />
-                        {{ paymentLabel(task) }}
-                      </span>
+                    <td class="px-4 py-4" @click.stop>
+                      <div class="flex items-center gap-3">
+                        <label
+                            v-if="editable"
+                            class="relative inline-flex cursor-pointer items-center"
+                            :title="task.isComplete ? 'Mark as active' : 'Mark as complete'"
+                        >
+                          <input
+                              type="checkbox"
+                              class="peer sr-only"
+                              :checked="Boolean(task.isComplete)"
+                              :disabled="pending"
+                              @change="toggleComplete(task)"
+                          >
+                          <span class="h-5 w-9 rounded-full border border-linear-border bg-linear-field transition-colors peer-checked:border-linear-green peer-checked:bg-linear-green/30 peer-focus-visible:outline peer-focus-visible:outline-1 peer-focus-visible:outline-linear-green peer-disabled:opacity-50 after:absolute after:top-0.5 after:left-0.5 after:h-4 after:w-4 after:rounded-full after:bg-linear-secondary after:transition-transform peer-checked:after:translate-x-4 peer-checked:after:bg-linear-green" />
+                        </label>
+                        <span class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wide" :class="statusTextClass(task)">
+                          <span class="h-2 w-2 rounded-full" :class="statusDotClass(task)" />
+                          {{ workLabel(task) }}
+                        </span>
+                      </div>
                     </td>
                     <td v-if="editable" class="px-4 py-4" @click.stop>
                       <div class="flex items-center gap-2">
@@ -678,10 +705,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
       :open="viewOpen"
       :task="viewingTask"
       :editable="editable"
+      :pending="pending"
       :client-name="clientName"
       :date-label="selectedLabel"
       @close="closeView"
       @edit="openEdit"
+      @toggle-complete="onViewToggleComplete"
   />
 
   <CreateTaskModal

@@ -24,8 +24,9 @@ const calendarTasks = computed<CalendarTask[]>(() => (customer.value?.tasks || [
     key: `${index}-${task.completed_on || 'none'}`,
     title: task.title,
     description: task.description,
-    notes: task.notes,
+    notes: null,
     minutes: task.minutes,
+    isComplete: Boolean(task.is_complete),
     status: task.status,
     completedOn: task.completed_on,
 })))
